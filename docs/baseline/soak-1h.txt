@@ -1,0 +1,51 @@
+p5hrt-direct 0.1.0 (e8918db-dirty)  2026-07-23T15:41:46Z
+
+MODELO
+------
+  hef                      /usr/share/hailo-models/yolov6n_h8l.hef
+  entrada                  640x640x3 UINT8 NHWC  1228800 B  yolov6n/input_layer1
+  salida                   NMS FLOAT32 HAILO NMS BY CLASS  160320 B  yolov6n/yolox_nms_postprocess
+  bytes por fotograma      entrada 1228800, salida 160320
+  cola asincrona           8
+
+CONFIGURACION
+-------------
+  buffers                  alineados a pagina, dma_map, pre-tocados
+  planificador             desactivado
+  duracion                 3600 s por fase
+  calentamiento            300 fotogramas
+  afinidad                 nucleo 3
+  batch                    por defecto del modelo
+
+RESULTADOS
+----------
+  modo   vuelo  fotog.      fps       p50       p90       p95       p99       max        hw
+  ----- ------ ------- --------  --------  --------  --------  --------  --------  --------
+  async      3 1253035    348.1    8477.2    8575.9    8788.7   12312.8   32206.4    7025.1
+
+  Latencias en microsegundos. En asincrono la latencia incluye la espera en cola,
+  que es lo que ve la aplicacion; hw es el tiempo dentro del Hailo.
+
+RECURSOS POR FASE
+-----------------
+  modo   vuelo    heap D   maxrss D   fallos m.   fallos M.   ctx vol/inv
+  ----- ------ --------- ---------- ----------- ----------- -------------
+  async      3        48      9728 kB        2449           0  32936206/23253923
+
+  heap D es la variacion de mallinfo2 durante la fase de medicion. Distinto de
+  cero significa que se asigna memoria despues del calentamiento.
+
+ENTORNO
+-------
+  temperatura antes        cpu-thermal 58.4 C
+  temperatura despues      cpu-thermal 61.7 C
+  frecuencia antes         2400 2400 2400 2400 MHz
+  frecuencia despues       2400 2400 2400 2400 MHz
+  governor                 ondemand
+  throttling durante       no
+
+COMPROBACIONES
+--------------
+  [  ok ] huella de salida identica en todas las fases: 9374abf2074e1e83
+  [  ok ] los slots de un mismo pase coinciden entre si
+  [  ok ] 0.00 bytes de heap por fotograma en el peor caso

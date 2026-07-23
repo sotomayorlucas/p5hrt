@@ -12,11 +12,11 @@ cada etapa tiene un criterio de salida medible.
 
 ## Estado
 
-**MVP 0 — laboratorio de rendimiento.** Existen `p5hrt-probe` y `p5hrt-direct`.
-Falta `p5hrt-bench`.
+**MVP 0 cerrado.** Existen `p5hrt-probe`, `p5hrt-direct` y `p5hrt-bench`.
+Siguiente paso: `p5hrtd`, el daemon de un modelo (MVP 1).
 
 - Plataforma congelada: `docs/platform/` — ver `docs/etapa-0.md`.
-- Línea base de ejecución directa: `docs/baseline/` — ver `docs/mvp-0.md`.
+- Líneas base y soak de una hora: `docs/baseline/` — ver `docs/mvp-0.md`.
 
 ## Compilar
 
@@ -57,6 +57,18 @@ comparará el daemon.
 
 Trae los experimentos obligatorios de MVP 0 como banderas: `--unaligned`,
 `--no-dma-map`, `--no-prefault`, `--affinity`, `--scheduler`, `--duration`.
+
+## p5hrt-bench
+
+Recorre una matriz de profundidad de cola por coste de preprocesamiento y
+repite cada celda, de modo que la variación entre ejecuciones es una columna
+del informe en lugar de algo que haya que medir a mano.
+
+```sh
+./build/bench/suite/p5hrt-bench --hef /usr/share/hailo-models/yolov6n_h8l.hef \
+    --in-flight 1,3,5 --preprocess 0,1,2,4,8 --repeat 3 --affinity 3
+./scripts/baseline-bench.sh               # regenera el barrido versionado
+```
 
 ## Estructura
 

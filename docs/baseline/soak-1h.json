@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-07-23T15:41:46Z",
+  "version": "0.1.0",
+  "git_commit": "e8918db-dirty",
+  "build_type": "RelWithDebInfo",
+  "hailort_version": "4.23.0",
+  "options": {
+    "hef_path": "/usr/share/hailo-models/yolov6n_h8l.hef",
+    "device_id": "",
+    "frames": 500,
+    "duration_seconds": 3600,
+    "warmup_frames": 300,
+    "batch_size": 0,
+    "aligned_buffers": true,
+    "dma_map": true,
+    "prefault": true,
+    "measure_hw_latency": true,
+    "use_scheduler": false,
+    "affinity_cpu": 3,
+    "seed": 24301,
+    "timeout_ms": 10000,
+    "in_flight": [
+      3
+    ]
+  },
+  "model": {
+    "hef_path": "/usr/share/hailo-models/yolov6n_h8l.hef",
+    "input_bytes_per_frame": 1228800,
+    "output_bytes_per_frame": 160320,
+    "async_queue_size": 8,
+    "inputs": [
+      {
+        "name": "yolov6n/input_layer1",
+        "frame_size": 1228800,
+        "is_nms": false,
+        "height": 640,
+        "width": 640,
+        "features": 3,
+        "format_type": "UINT8",
+        "format_order": "NHWC"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "yolov6n/yolox_nms_postprocess",
+        "frame_size": 160320,
+        "is_nms": true,
+        "height": 0,
+        "width": 0,
+        "features": 0,
+        "format_type": "FLOAT32",
+        "format_order": "HAILO NMS BY CLASS"
+      }
+    ]
+  },
+  "host_before": {
+    "governor": "ondemand",
+    "throttled_now": false,
+    "throttled_since_boot": false,
+    "throttle_raw": 0,
+    "thermal": [
+      {
+        "type": "cpu-thermal",
+        "celsius": 58.4
+      }
+    ],
+    "cpu_khz": [
+      2400000,
+      2400000,
+      2400000,
+      2400000
+    ]
+  },
+  "host_after": {
+    "governor": "ondemand",
+    "throttled_now": false,
+    "throttled_since_boot": false,
+    "throttle_raw": 0,
+    "thermal": [
+      {
+        "type": "cpu-thermal",
+        "celsius": 61.7
+      }
+    ],
+    "cpu_khz": [
+      2400000,
+      2400000,
+      2400000,
+      2400000
+    ]
+  },
+  "phases": [
+    {
+      "mode": "async",
+      "in_flight": 3,
+      "frames": 1253035,
+      "wall_seconds": 3600.01,
+      "fps": 348.065,
+      "hw_latency_us": 7025.09,
+      "dropped_samples": 0,
+      "fingerprint": "9374abf2074e1e83",
+      "fingerprints_agree": true,
+      "error": null,
+      "latency_us": {
+        "count": 1253035,
+        "min": 8296.11,
+        "max": 32206.4,
+        "mean": 8605.33,
+        "stddev": 760.477,
+        "p50": 8477.16,
+        "p90": 8575.9,
+        "p95": 8788.73,
+        "p99": 12312.8
+      },
+      "usage_delta": {
+        "heap_bytes": 48,
+        "max_rss_kb": 9728,
+        "minor_faults": 2449,
+        "major_faults": 0,
+        "voluntary_switches": 32936206,
+        "involuntary_switches": 23253923
+      }
+    }
+  ]
+}

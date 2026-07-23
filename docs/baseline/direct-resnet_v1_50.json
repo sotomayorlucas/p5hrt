@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-07-23T15:40:23Z",
+  "generated_at_utc": "2026-07-23T16:48:29Z",
   "version": "0.1.0",
-  "git_commit": "e8918db-dirty",
+  "git_commit": "dbbf7f4-dirty",
   "build_type": "RelWithDebInfo",
   "hailort_version": "4.23.0",
   "options": {
@@ -64,7 +64,7 @@
     "thermal": [
       {
         "type": "cpu-thermal",
-        "celsius": 58.95
+        "celsius": 62.8
       }
     ],
     "cpu_khz": [
@@ -82,14 +82,14 @@
     "thermal": [
       {
         "type": "cpu-thermal",
-        "celsius": 58.4
+        "celsius": 61.15
       }
     ],
     "cpu_khz": [
-      1800000,
-      1800000,
-      1800000,
-      1800000
+      1600000,
+      1600000,
+      1600000,
+      1600000
     ]
   },
   "phases": [
@@ -97,124 +97,124 @@
       "mode": "sync",
       "in_flight": 1,
       "frames": 300,
-      "wall_seconds": 6.29305,
-      "fps": 47.6716,
-      "hw_latency_us": 15358.4,
+      "wall_seconds": 6.29322,
+      "fps": 47.6703,
+      "hw_latency_us": 15360.9,
       "dropped_samples": 0,
       "fingerprint": "ab87264bf011d83e",
       "fingerprints_agree": true,
       "error": null,
       "latency_us": {
         "count": 300,
-        "min": 17060.2,
-        "max": 24955,
-        "mean": 20976.2,
-        "stddev": 732.965,
-        "p50": 20973.4,
-        "p90": 21120.8,
-        "p95": 21265.5,
-        "p99": 23467.9
+        "min": 15524.8,
+        "max": 26268.1,
+        "mean": 20976.4,
+        "stddev": 1052.68,
+        "p50": 20973.5,
+        "p90": 21174.7,
+        "p95": 21797,
+        "p99": 25074
       },
       "usage_delta": {
-        "heap_bytes": -2448,
+        "heap_bytes": 2720,
         "max_rss_kb": 0,
         "minor_faults": 0,
         "major_faults": 0,
         "voluntary_switches": 1500,
-        "involuntary_switches": 212
+        "involuntary_switches": 207
       }
     },
     {
       "mode": "async",
       "in_flight": 1,
       "frames": 300,
-      "wall_seconds": 6.29309,
-      "fps": 47.6713,
-      "hw_latency_us": 15357.7,
+      "wall_seconds": 6.29244,
+      "fps": 47.6763,
+      "hw_latency_us": 15359.1,
       "dropped_samples": 0,
       "fingerprint": "ab87264bf011d83e",
       "fingerprints_agree": true,
       "error": null,
       "latency_us": {
         "count": 300,
-        "min": 17118.3,
-        "max": 24903.7,
-        "mean": 20925.5,
-        "stddev": 706.295,
-        "p50": 20956,
-        "p90": 21067.3,
-        "p95": 21289,
-        "p99": 23634.5
+        "min": 16574.6,
+        "max": 25217.1,
+        "mean": 20916.6,
+        "stddev": 806.148,
+        "p50": 20953.3,
+        "p90": 21029.5,
+        "p95": 21098.2,
+        "p99": 24848
       },
       "usage_delta": {
-        "heap_bytes": 0,
+        "heap_bytes": 448,
         "max_rss_kb": 0,
         "minor_faults": 0,
         "major_faults": 0,
-        "voluntary_switches": 1504,
-        "involuntary_switches": 208
+        "voluntary_switches": 1503,
+        "involuntary_switches": 165
       }
     },
     {
       "mode": "async",
       "in_flight": 2,
       "frames": 300,
-      "wall_seconds": 6.29319,
-      "fps": 47.6706,
-      "hw_latency_us": 15357.5,
+      "wall_seconds": 6.29376,
+      "fps": 47.6663,
+      "hw_latency_us": 15358.6,
       "dropped_samples": 0,
       "fingerprint": "ab87264bf011d83e",
       "fingerprints_agree": true,
       "error": null,
       "latency_us": {
         "count": 300,
-        "min": 21039.4,
-        "max": 45900,
-        "mean": 41831.4,
-        "stddev": 1451.87,
-        "p50": 41934.6,
-        "p90": 42034.6,
-        "p95": 42288.7,
-        "p99": 44628
+        "min": 20636.4,
+        "max": 45801.3,
+        "mean": 41850.2,
+        "stddev": 1381.92,
+        "p50": 41927.6,
+        "p90": 42035,
+        "p95": 42120,
+        "p99": 44415.1
       },
       "usage_delta": {
-        "heap_bytes": 0,
+        "heap_bytes": -1856,
         "max_rss_kb": 0,
         "minor_faults": 0,
         "major_faults": 0,
-        "voluntary_switches": 1500,
-        "involuntary_switches": 242
+        "voluntary_switches": 1499,
+        "involuntary_switches": 141
       }
     },
     {
       "mode": "async",
       "in_flight": 4,
       "frames": 300,
-      "wall_seconds": 6.2931,
-      "fps": 47.6713,
-      "hw_latency_us": 15357.3,
+      "wall_seconds": 6.29273,
+      "fps": 47.6741,
+      "hw_latency_us": 15358.2,
       "dropped_samples": 0,
       "fingerprint": "ab87264bf011d83e",
       "fingerprints_agree": true,
       "error": null,
       "latency_us": {
         "count": 300,
-        "min": 20954.1,
-        "max": 88835.4,
-        "mean": 83441.1,
-        "stddev": 4561.21,
-        "p50": 83886.2,
-        "p90": 83978.3,
-        "p95": 84022.3,
-        "p99": 86223.5
+        "min": 20592.7,
+        "max": 88418.4,
+        "mean": 83444.2,
+        "stddev": 4586.02,
+        "p50": 83884.6,
+        "p90": 83969.6,
+        "p95": 84017,
+        "p99": 86594.2
       },
       "usage_delta": {
-        "heap_bytes": -16,
+        "heap_bytes": 752,
         "max_rss_kb": 0,
         "minor_faults": 0,
         "major_faults": 0,
-        "voluntary_switches": 1492,
-        "involuntary_switches": 158
+        "voluntary_switches": 1494,
+        "involuntary_switches": 161
       }
     }
   ]

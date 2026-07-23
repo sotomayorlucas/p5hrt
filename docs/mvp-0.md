@@ -1,11 +1,12 @@
 # MVP 0 — Laboratorio de rendimiento
 
-Estado: `p5hrt-direct` terminado (pasos 3 a 5 del orden de implementación).
-`p5hrt-bench` todavía no existe.
+Estado: `p5hrt-direct` y `p5hrt-bench` terminados (pasos 3 a 5 del orden de
+implementación).
 
 La línea base versionada está en `docs/baseline/` y se regenera con
-`./scripts/baseline-direct.sh`. Todas las cifras de este documento salen de
-ahí, sobre la plataforma congelada en `docs/platform/`.
+`./scripts/baseline-direct.sh` y `./scripts/baseline-bench.sh`. Todas las
+cifras de este documento salen de ahí, sobre la plataforma congelada en
+`docs/platform/`.
 
 ## Qué mide `p5hrt-direct`
 
@@ -180,6 +181,106 @@ fotogramas:
   suficiente señal. `p5hrt-bench` tendrá que medir más tiempo para que el p99
   sirva como criterio de regresión.
 
+## Prueba sostenida de una hora
+
+`yolov6n_h8l`, profundidad 3, afinidad al núcleo 3, `ondemand`.
+Informe completo en `docs/baseline/soak-1h.txt`.
+
+| | |
+|---|---|
+| Fotogramas | 1 253 035 en 3600 s |
+| Throughput sostenido | **348.1 fps** |
+| p50 / p90 / p95 | 8.48 / 8.58 / 8.79 ms |
+| p99 / máximo | 12.31 / 32.21 ms |
+| Latencia de hardware | 7.03 ms |
+| Temperatura | 58.4 → 61.7 °C |
+| Throttling | ninguno |
+| Delta de heap | 48 bytes en 1.25 M fotogramas |
+
+Con 1.25 millones de muestras el p99 ya es una cifra sólida: 12.31 ms. El
+máximo real de una hora es 32.21 ms, casi cuatro veces el p50. Ese es el
+número que una aplicación con plazos tiene que tolerar, y no aparece en
+ninguna tanda corta.
+
+La distribución es muy estrecha hasta el p95 —el p90 está a 100 µs del p50— y
+toda la cola vive más allá del p95.
+
+El throughput sostenido (348.1 fps) es **mayor** que el de las tandas de 1200
+fotogramas (335–338 fps). Los transitorios de arranque pesan más de lo que
+parecía en las tandas cortas.
+
+### Sobre el crecimiento de RSS
+
+La marca de agua de memoria residente subió 9728 kB durante la hora, con 2449
+fallos de página menores. No es una fuga: **es el propio instrumento**. El
+registro de latencias guarda 1 253 035 muestras de 8 bytes, o sea 10.0 MB, y
+las páginas se van tocando conforme se registran; 10.0 MB entre páginas de
+4 kB son 2560 páginas, que es lo que se midió.
+
+El delta de heap fue de 48 bytes en toda la hora, es decir 0.00 bytes por
+fotograma. No hay fuga en el camino crítico.
+
+### Cambios de contexto
+
+32.9 millones voluntarios y 23.3 millones involuntarios, o sea unos 45 por
+fotograma. Es mucho, y a 348 fps significa que el planificador del kernel
+interviene constantemente. Hoy no limita nada porque manda la NPU, pero en
+cuanto el host sea el cuello de botella —y la sección siguiente demuestra que
+lo será— pasa a ser relevante.
+
+## Dónde empieza el preprocesamiento a limitar al Hailo
+
+Éste era el criterio de salida que faltaba, y la respuesta es más dura de lo
+que el roadmap daba por supuesto.
+
+Barrido de `p5hrt-bench` sobre `yolov6n_h8l`, profundidad 3, tres repeticiones
+por celda (`docs/baseline/bench-preprocess-sweep.txt`):
+
+| pasadas | fps | coste de preparación | CPU del proceso por fotograma | pérdida |
+|---|---|---|---|---|
+| 0 | 337.6 | — | 2.02 ms | — |
+| 1 | 268.4 | 1.30 ms | 3.28 ms | **−20 %** |
+| 2 | 203.0 | 2.76 ms | 4.64 ms | −40 % |
+| 4 | 134.6 | 5.99 ms | 7.41 ms | −60 % |
+| 8 | 76.7 | 11.40 ms | 13.01 ms | −77 % |
+
+**No hay punto de inflexión: el preprocesamiento limita desde la primera
+pasada.** No existe presupuesto libre que gastar.
+
+La aritmética explica por qué. A 337.6 fps el periodo es 2.96 ms. El hilo que
+lanza ya consume 2.02 ms de CPU por fotograma dentro de HailoRT, el 68 % del
+periodo. Una sola pasada de preprocesamiento cuesta 1.30 ms más. La suma, 3.32
+ms, no cabe en 2.96 ms, así que el hilo se satura y pasa a ser él el cuello de
+botella.
+
+La prueba de que el cuello se mudó al host está en la propia tabla: con cuatro
+u ocho pasadas, **las profundidades 3 y 5 dan exactamente el mismo throughput**
+(134.6 frente a 134.0; 76.7 frente a 76.7). La profundidad de cola deja de
+importar porque el dispositivo está parado esperando. Y la latencia de
+hardware se mantiene entre 7.05 y 7.10 ms en todo el barrido: el Hailo no se
+degrada, se queda sin trabajo.
+
+### Consecuencia para MVP 2
+
+**El preprocesamiento no puede compartir hilo con el envío de inferencias.**
+El roadmap describe para MVP 2 una API de productores con un ring buffer por
+fuente, pero no dice dónde se ejecutan las transformaciones. Esta medición lo
+decide: si se ejecutan en el hilo que llama a `run_async`, el runtime nunca se
+acercará al techo del hardware, ni siquiera con la transformación más barata
+imaginable.
+
+### Cuánto margen tiene NEON
+
+Una pasada escalar sobre el tensor de 1 228 800 bytes cuesta 1.30 ms. Eso son
+2.46 MB de tráfico (una lectura y una escritura por byte) en 1.30 ms, o sea
+1.9 GB/s, que a 2.4 GHz equivale a unos 2.5 ciclos por byte.
+
+Para un Cortex-A76 eso es muy poco: procesando 16 bytes por instrucción, los
+kernels NEON de MVP 2 deberían pasar a estar limitados por memoria y no por
+cómputo. El objetivo cuantificado es bajar una pasada por debajo de ~0.3 ms,
+que es lo que haría falta para que quepa en el presupuesto sin robarle
+throughput al Hailo.
+
 ## Asignaciones y memoria
 
 El delta de heap por fase se mantiene entre −2.9 kB y +2.5 kB en toda la línea
@@ -190,26 +291,40 @@ arnés ni por parte de HailoRT.
 El delta de RSS máximo es cero en casi todas las fases. Los fallos de página
 mayores son cero siempre.
 
-## Lo que queda pendiente en MVP 0
+## Criterio de salida de MVP 0
 
 | Criterio de salida | Estado |
 |---|---|
-| El benchmark es reproducible | Cumplido, con la reserva sobre p99 |
+| El benchmark es reproducible | Cumplido |
 | Existe una línea base versionada | Cumplido (`docs/baseline/`) |
 | Cinco ejecuciones con variación baja | Cumplido (p50 0.3 %, fps 1.6 %) |
 | Se identifica la profundidad de cola óptima | Cumplido (3) |
-| Punto donde el preprocesamiento limita al Hailo | **Pendiente** — necesita preprocesamiento simulado |
+| Punto donde el preprocesamiento limita al Hailo | Cumplido — desde la primera pasada |
 | Distinguir tiempo de host, cola e inferencia | Cumplido |
-| Sin fugas de memoria en una prueba de una hora | **Pendiente** — `--duration 3600` |
+| Sin fugas de memoria en una prueba de una hora | Cumplido (48 bytes en 1.25 M fotogramas) |
+
+MVP 0 está cerrado salvo por el experimento de PCIe, que requiere reiniciar.
 
 Queda un experimento obligatorio: **PCIe Gen 2 frente a Gen 3**, que requiere
 reiniciar con otro `config.txt`. Vale la pena hacerlo aunque el enlace no
 parezca limitar: con 1.2 MB de entrada por fotograma a 355 fps son 436 MB/s,
 que ya es una fracción apreciable de lo que da un carril Gen 3.
 
-## Observaciones para más adelante
+## Lo que estas mediciones obligan a decidir antes de MVP 1 y MVP 2
 
-Los cambios de contexto son altos: `yolov6n_h8l` a profundidad 1 hace 31698
-voluntarios y 22438 involuntarios en 1200 fotogramas, unos 45 por fotograma.
-Bajan al subir la profundidad (28956 / 19968 en profundidad 8). No limita nada
-hoy porque la NPU manda, pero es candidato a revisar en Beta 2.
+1. **El preprocesamiento va en otro hilo que el envío.** No es una
+   optimización de Beta 2; es una condición para que el runtime alcance el
+   hardware. Ver el barrido de arriba.
+2. **El coste de host de HailoRT son ~2 ms de CPU por inferencia**, el 68 % del
+   periodo a profundidad 3, y a 348 fps equivale a 0.7 núcleos. El presupuesto
+   de MVP 1 —"pérdida de throughput inferior al 10 % frente a
+   `p5hrt-direct`"— hay que leerlo contra ese fondo: el margen de CPU que le
+   queda al daemon es estrecho.
+3. **La profundidad de cola por defecto es 3**, no un número redondo mayor.
+4. **Los modelos multicontexto no se benefician de nada de esto.** El registro
+   de modelos de MVP 3 debería declarar si un HEF es de contexto único, porque
+   cambia por completo la política de planificación razonable.
+
+Los cambios de contexto son altos: unos 45 por fotograma, sostenidos durante
+la hora de soak. Hoy no limita nada porque manda la NPU, pero en cuanto el
+host sea el cuello de botella pasa a ser candidato serio para Beta 2.

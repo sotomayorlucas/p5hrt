@@ -1,0 +1,1684 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-07-23T16:49:08Z",
+  "version": "0.1.0",
+  "git_commit": "dbbf7f4-dirty",
+  "build_type": "RelWithDebInfo",
+  "hailort_version": "4.23.0",
+  "options": {
+    "hef_path": "/usr/share/hailo-models/yolov6n_h8l.hef",
+    "device_id": "",
+    "repeat": 3,
+    "frames": 400,
+    "duration_seconds": 0,
+    "warmup_frames": 100,
+    "burst_frames": 0,
+    "burst_gap_us": 0,
+    "include_sync": false,
+    "batch_size": 0,
+    "affinity_cpu": 3,
+    "max_samples": 1000000,
+    "in_flight": [
+      1,
+      3,
+      5
+    ],
+    "preprocess_passes": [
+      0,
+      1,
+      2,
+      4,
+      8
+    ]
+  },
+  "model": {
+    "hef_path": "/usr/share/hailo-models/yolov6n_h8l.hef",
+    "input_bytes_per_frame": 1228800,
+    "output_bytes_per_frame": 160320,
+    "async_queue_size": 8
+  },
+  "host_before": {
+    "governor": "ondemand",
+    "throttled_now": false,
+    "throttled_since_boot": false,
+    "thermal": [
+      {
+        "type": "cpu-thermal",
+        "celsius": 61.7
+      }
+    ],
+    "cpu_khz": [
+      2400000,
+      2400000,
+      2400000,
+      2400000
+    ]
+  },
+  "host_after": {
+    "governor": "ondemand",
+    "throttled_now": false,
+    "throttled_since_boot": false,
+    "thermal": [
+      {
+        "type": "cpu-thermal",
+        "celsius": 64.45
+      }
+    ],
+    "cpu_khz": [
+      2400000,
+      2400000,
+      2400000,
+      2400000
+    ]
+  },
+  "cells": [
+    {
+      "mode": "async",
+      "depth": 1,
+      "preprocess_passes": 0,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 0,
+      "cpu_percent": 20.7876,
+      "host_us_per_frame": 2342.8,
+      "hw_latency_us": 6979.56,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 111.729,
+        "min": 111.411,
+        "max": 112.064,
+        "spread_percent": 0.5844
+      },
+      "p50_us": {
+        "mean": 8770.2,
+        "min": 8767.34,
+        "max": 8772.64,
+        "spread_percent": 0.0603863
+      },
+      "p99_us": {
+        "mean": 12080.8,
+        "min": 11520.5,
+        "max": 12471.2,
+        "spread_percent": 7.86955
+      },
+      "runs": [
+        {
+          "fps": 111.411,
+          "frames": 400,
+          "wall_seconds": 3.59032,
+          "p50_us": 8772.64,
+          "p90_us": 9393.29,
+          "p95_us": 9953.98,
+          "p99_us": 12471.2,
+          "max_us": 14026.5,
+          "prepare_p50_us": null,
+          "hw_latency_us": 6979.49,
+          "cpu_percent": 18.3602,
+          "user_us": 748614,
+          "system_us": 189028,
+          "heap_bytes": 1664,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            19.1549,
+            8.88889,
+            14.4847,
+            31.2676
+          ]
+        },
+        {
+          "fps": 112.064,
+          "frames": 400,
+          "wall_seconds": 3.5694,
+          "p50_us": 8767.34,
+          "p90_us": 9208.36,
+          "p95_us": 9668.51,
+          "p99_us": 11520.5,
+          "max_us": 15016.7,
+          "prepare_p50_us": null,
+          "hw_latency_us": 6979.6,
+          "cpu_percent": 19.9717,
+          "user_us": 726280,
+          "system_us": 211202,
+          "heap_bytes": -960,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            17.2414,
+            17.6471,
+            15.4494,
+            29.6296
+          ]
+        },
+        {
+          "fps": 111.712,
+          "frames": 400,
+          "wall_seconds": 3.58063,
+          "p50_us": 8770.62,
+          "p90_us": 9368.7,
+          "p95_us": 9778.2,
+          "p99_us": 12250.7,
+          "max_us": 14125.6,
+          "prepare_p50_us": null,
+          "hw_latency_us": 6979.58,
+          "cpu_percent": 24.031,
+          "user_us": 742002,
+          "system_us": 194233,
+          "heap_bytes": -2016,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            25.779,
+            15.4494,
+            21.4085,
+            33.4262
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 3,
+      "preprocess_passes": 0,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 0,
+      "cpu_percent": 28.951,
+      "host_us_per_frame": 2021.22,
+      "hw_latency_us": 7008.46,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 337.596,
+        "min": 334.634,
+        "max": 340.45,
+        "spread_percent": 1.72264
+      },
+      "p50_us": {
+        "mean": 8552.35,
+        "min": 8542.58,
+        "max": 8559.92,
+        "spread_percent": 0.202681
+      },
+      "p99_us": {
+        "mean": 11674.3,
+        "min": 11015.8,
+        "max": 12764.5,
+        "spread_percent": 14.9788
+      },
+      "runs": [
+        {
+          "fps": 337.704,
+          "frames": 400,
+          "wall_seconds": 1.18447,
+          "p50_us": 8559.92,
+          "p90_us": 9718.7,
+          "p95_us": 10228.1,
+          "p99_us": 11242.5,
+          "max_us": 14274.9,
+          "prepare_p50_us": null,
+          "hw_latency_us": 6998.88,
+          "cpu_percent": 30.5732,
+          "user_us": 602715,
+          "system_us": 214031,
+          "heap_bytes": 3104,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            17.6991,
+            8.40336,
+            25.8333,
+            70.2479
+          ]
+        },
+        {
+          "fps": 334.634,
+          "frames": 400,
+          "wall_seconds": 1.19534,
+          "p50_us": 8554.55,
+          "p90_us": 9897.18,
+          "p95_us": 10613.8,
+          "p99_us": 12764.5,
+          "max_us": 15016.6,
+          "prepare_p50_us": null,
+          "hw_latency_us": 7009.53,
+          "cpu_percent": 29.8729,
+          "user_us": 621040,
+          "system_us": 191435,
+          "heap_bytes": 592,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            25.2174,
+            13.4454,
+            12.605,
+            69.1667
+          ]
+        },
+        {
+          "fps": 340.45,
+          "frames": 400,
+          "wall_seconds": 1.17492,
+          "p50_us": 8542.58,
+          "p90_us": 9398.88,
+          "p95_us": 9834.88,
+          "p99_us": 11015.8,
+          "max_us": 16456.1,
+          "prepare_p50_us": null,
+          "hw_latency_us": 7016.99,
+          "cpu_percent": 26.4069,
+          "user_us": 608350,
+          "system_us": 187890,
+          "heap_bytes": 3088,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            15.1786,
+            13.6752,
+            7.69231,
+            68.6441
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 5,
+      "preprocess_passes": 0,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 0,
+      "cpu_percent": 28.1184,
+      "host_us_per_frame": 1990.09,
+      "hw_latency_us": 7091.04,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 353.374,
+        "min": 353.233,
+        "max": 353.486,
+        "spread_percent": 0.0716705
+      },
+      "p50_us": {
+        "mean": 14049.9,
+        "min": 14049.8,
+        "max": 14050,
+        "spread_percent": 0.00145197
+      },
+      "p99_us": {
+        "mean": 15867.4,
+        "min": 15665,
+        "max": 16159,
+        "spread_percent": 3.11365
+      },
+      "runs": [
+        {
+          "fps": 353.233,
+          "frames": 400,
+          "wall_seconds": 1.1324,
+          "p50_us": 14049.8,
+          "p90_us": 14230,
+          "p95_us": 14814.6,
+          "p99_us": 15665,
+          "max_us": 21672.2,
+          "prepare_p50_us": null,
+          "hw_latency_us": 7060.73,
+          "cpu_percent": 29.6214,
+          "user_us": 629792,
+          "system_us": 175296,
+          "heap_bytes": 3424,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            21.1009,
+            13.1579,
+            11.5044,
+            72.1739
+          ]
+        },
+        {
+          "fps": 353.401,
+          "frames": 400,
+          "wall_seconds": 1.13186,
+          "p50_us": 14050,
+          "p90_us": 14230.1,
+          "p95_us": 14905.9,
+          "p99_us": 16159,
+          "max_us": 21139.9,
+          "prepare_p50_us": null,
+          "hw_latency_us": 7093.46,
+          "cpu_percent": 27.8281,
+          "user_us": 617190,
+          "system_us": 180420,
+          "heap_bytes": 3408,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            13.8889,
+            15.1786,
+            9.25926,
+            71.0526
+          ]
+        },
+        {
+          "fps": 353.486,
+          "frames": 400,
+          "wall_seconds": 1.13159,
+          "p50_us": 14049.9,
+          "p90_us": 14155.7,
+          "p95_us": 14903.4,
+          "p99_us": 15778.3,
+          "max_us": 20965.3,
+          "prepare_p50_us": null,
+          "hw_latency_us": 7118.93,
+          "cpu_percent": 26.9058,
+          "user_us": 626831,
+          "system_us": 158577,
+          "heap_bytes": 928,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            16.8224,
+            9.56522,
+            13.2743,
+            69.3694
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 1,
+      "preprocess_passes": 1,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 1572.22,
+      "cpu_percent": 20.0809,
+      "host_us_per_frame": 3855.6,
+      "hw_latency_us": 7094.25,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 96.0438,
+        "min": 95.9646,
+        "max": 96.186,
+        "spread_percent": 0.230445
+      },
+      "p50_us": {
+        "mean": 8680.42,
+        "min": 8673.77,
+        "max": 8686.4,
+        "spread_percent": 0.145488
+      },
+      "p99_us": {
+        "mean": 10613.2,
+        "min": 9940.01,
+        "max": 11079.2,
+        "spread_percent": 10.7333
+      },
+      "runs": [
+        {
+          "fps": 95.9807,
+          "frames": 400,
+          "wall_seconds": 4.16751,
+          "p50_us": 8686.4,
+          "p90_us": 9161.25,
+          "p95_us": 9591.03,
+          "p99_us": 10820.5,
+          "max_us": 14056.1,
+          "prepare_p50_us": 1571.11,
+          "hw_latency_us": 7105.01,
+          "cpu_percent": 20.0606,
+          "user_us": 1331575,
+          "system_us": 211551,
+          "heap_bytes": -656,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            9.1133,
+            16.2228,
+            15.4217,
+            39.4231
+          ]
+        },
+        {
+          "fps": 95.9646,
+          "frames": 400,
+          "wall_seconds": 4.1682,
+          "p50_us": 8681.08,
+          "p90_us": 9171.42,
+          "p95_us": 9597.48,
+          "p99_us": 11079.2,
+          "max_us": 13583.1,
+          "prepare_p50_us": 1572.67,
+          "hw_latency_us": 7093.61,
+          "cpu_percent": 20.2063,
+          "user_us": 1354813,
+          "system_us": 184464,
+          "heap_bytes": 1632,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            12.9584,
+            15.8537,
+            13.2212,
+            38.9294
+          ]
+        },
+        {
+          "fps": 96.186,
+          "frames": 400,
+          "wall_seconds": 4.15861,
+          "p50_us": 8673.77,
+          "p90_us": 9215.01,
+          "p95_us": 9552.24,
+          "p99_us": 9940.01,
+          "max_us": 13482.9,
+          "prepare_p50_us": 1572.87,
+          "hw_latency_us": 7084.13,
+          "cpu_percent": 19.9757,
+          "user_us": 1303349,
+          "system_us": 240970,
+          "heap_bytes": -672,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            9.60591,
+            13.9759,
+            17.1913,
+            38.9831
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 3,
+      "preprocess_passes": 1,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 1297.81,
+      "cpu_percent": 36.6779,
+      "host_us_per_frame": 3284.13,
+      "hw_latency_us": 7081.4,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 268.421,
+        "min": 263.176,
+        "max": 275.651,
+        "spread_percent": 4.64758
+      },
+      "p50_us": {
+        "mean": 8974.96,
+        "min": 8616.77,
+        "max": 9381.25,
+        "spread_percent": 8.51795
+      },
+      "p99_us": {
+        "mean": 13958.1,
+        "min": 13883.5,
+        "max": 14028.8,
+        "spread_percent": 1.04095
+      },
+      "runs": [
+        {
+          "fps": 263.176,
+          "frames": 400,
+          "wall_seconds": 1.51989,
+          "p50_us": 9381.25,
+          "p90_us": 11812.8,
+          "p95_us": 12319,
+          "p99_us": 13883.5,
+          "max_us": 15033.8,
+          "prepare_p50_us": 1300.35,
+          "hw_latency_us": 7082.87,
+          "cpu_percent": 41.6252,
+          "user_us": 1167344,
+          "system_us": 169913,
+          "heap_bytes": 768,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            25.1701,
+            26.9737,
+            24.5033,
+            88.2353
+          ]
+        },
+        {
+          "fps": 266.434,
+          "frames": 400,
+          "wall_seconds": 1.50131,
+          "p50_us": 8926.86,
+          "p90_us": 11837.6,
+          "p95_us": 12714.6,
+          "p99_us": 13961.9,
+          "max_us": 15953.2,
+          "prepare_p50_us": 1298.69,
+          "hw_latency_us": 7081.51,
+          "cpu_percent": 35.4839,
+          "user_us": 1138886,
+          "system_us": 179985,
+          "heap_bytes": 768,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            18.6207,
+            22.1477,
+            12.8378,
+            88.4354
+          ]
+        },
+        {
+          "fps": 275.651,
+          "frames": 400,
+          "wall_seconds": 1.45111,
+          "p50_us": 8616.77,
+          "p90_us": 11546,
+          "p95_us": 12272.5,
+          "p99_us": 14028.8,
+          "max_us": 18400.7,
+          "prepare_p50_us": 1294.39,
+          "hw_latency_us": 7079.81,
+          "cpu_percent": 32.9247,
+          "user_us": 1122415,
+          "system_us": 162418,
+          "heap_bytes": 752,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            12.0567,
+            19.1781,
+            11.8056,
+            88.8112
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 5,
+      "preprocess_passes": 1,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 1251.62,
+      "cpu_percent": 37.1051,
+      "host_us_per_frame": 3081.66,
+      "hw_latency_us": 7101.64,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 321.079,
+        "min": 317.285,
+        "max": 324.68,
+        "spread_percent": 2.30322
+      },
+      "p50_us": {
+        "mean": 12764.9,
+        "min": 12699.4,
+        "max": 12840,
+        "spread_percent": 1.10125
+      },
+      "p99_us": {
+        "mean": 18294.7,
+        "min": 17780.1,
+        "max": 18568.2,
+        "spread_percent": 4.30777
+      },
+      "runs": [
+        {
+          "fps": 324.68,
+          "frames": 400,
+          "wall_seconds": 1.23198,
+          "p50_us": 12699.4,
+          "p90_us": 14791.3,
+          "p95_us": 15443.2,
+          "p99_us": 17780.1,
+          "max_us": 18512.1,
+          "prepare_p50_us": 1250.02,
+          "hw_latency_us": 7091.56,
+          "cpu_percent": 35.4508,
+          "user_us": 1044479,
+          "system_us": 175625,
+          "heap_bytes": 3392,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            7.69231,
+            17.2131,
+            16,
+            99.1935
+          ]
+        },
+        {
+          "fps": 317.285,
+          "frames": 400,
+          "wall_seconds": 1.2607,
+          "p50_us": 12840,
+          "p90_us": 15320.4,
+          "p95_us": 16410.8,
+          "p99_us": 18568.2,
+          "max_us": 20587.8,
+          "prepare_p50_us": 1253.02,
+          "hw_latency_us": 7101.96,
+          "cpu_percent": 39.759,
+          "user_us": 1129415,
+          "system_us": 118453,
+          "heap_bytes": 896,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            12.8205,
+            25.5814,
+            19.0476,
+            99.2126
+          ]
+        },
+        {
+          "fps": 321.271,
+          "frames": 400,
+          "wall_seconds": 1.24505,
+          "p50_us": 12755.3,
+          "p90_us": 15337.6,
+          "p95_us": 16734.5,
+          "p99_us": 18535.9,
+          "max_us": 22040.5,
+          "prepare_p50_us": 1251.84,
+          "hw_latency_us": 7111.4,
+          "cpu_percent": 36.1055,
+          "user_us": 1111715,
+          "system_us": 118305,
+          "heap_bytes": 3376,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            12.5,
+            19.3548,
+            12.1951,
+            98.4127
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 1,
+      "preprocess_passes": 2,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 2989.03,
+      "cpu_percent": 22.5077,
+      "host_us_per_frame": 5355.28,
+      "hw_latency_us": 7098.39,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 83.8213,
+        "min": 83.614,
+        "max": 84.0753,
+        "spread_percent": 0.550351
+      },
+      "p50_us": {
+        "mean": 8689.36,
+        "min": 8683.05,
+        "max": 8693.44,
+        "spread_percent": 0.11956
+      },
+      "p99_us": {
+        "mean": 11823.3,
+        "min": 11445.9,
+        "max": 12503.2,
+        "spread_percent": 8.94277
+      },
+      "runs": [
+        {
+          "fps": 83.614,
+          "frames": 400,
+          "wall_seconds": 4.78389,
+          "p50_us": 8693.44,
+          "p90_us": 9472.33,
+          "p95_us": 9809.85,
+          "p99_us": 11520.9,
+          "max_us": 14576.2,
+          "prepare_p50_us": 2995.93,
+          "hw_latency_us": 7104.44,
+          "cpu_percent": 22.1406,
+          "user_us": 1875013,
+          "system_us": 276147,
+          "heap_bytes": -960,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            12.3667,
+            12.2105,
+            15.0943,
+            48.1328
+          ]
+        },
+        {
+          "fps": 83.7746,
+          "frames": 400,
+          "wall_seconds": 4.77472,
+          "p50_us": 8683.05,
+          "p90_us": 9354.59,
+          "p95_us": 9738.05,
+          "p99_us": 12503.2,
+          "max_us": 14176.2,
+          "prepare_p50_us": 2987.43,
+          "hw_latency_us": 7098.18,
+          "cpu_percent": 22.7321,
+          "user_us": 1919083,
+          "system_us": 216388,
+          "heap_bytes": -960,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            13.5593,
+            16.7715,
+            13.2353,
+            47.5687
+          ]
+        },
+        {
+          "fps": 84.0753,
+          "frames": 400,
+          "wall_seconds": 4.75764,
+          "p50_us": 8691.6,
+          "p90_us": 9263.62,
+          "p95_us": 9635.01,
+          "p99_us": 11445.9,
+          "max_us": 16355.3,
+          "prepare_p50_us": 2983.73,
+          "hw_latency_us": 7092.53,
+          "cpu_percent": 22.6505,
+          "user_us": 1935844,
+          "system_us": 203857,
+          "heap_bytes": 432,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            10.9208,
+            14.7679,
+            16.6316,
+            47.479
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 3,
+      "preprocess_passes": 2,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 2759.23,
+      "cpu_percent": 36.6584,
+      "host_us_per_frame": 4635.31,
+      "hw_latency_us": 7092.11,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 202.989,
+        "min": 201.834,
+        "max": 203.723,
+        "spread_percent": 0.930439
+      },
+      "p50_us": {
+        "mean": 10740.4,
+        "min": 10660.6,
+        "max": 10780.9,
+        "spread_percent": 1.12004
+      },
+      "p99_us": {
+        "mean": 14867,
+        "min": 14539.8,
+        "max": 15226.6,
+        "spread_percent": 4.61961
+      },
+      "runs": [
+        {
+          "fps": 203.412,
+          "frames": 400,
+          "wall_seconds": 1.96645,
+          "p50_us": 10660.6,
+          "p90_us": 12898.4,
+          "p95_us": 13695.7,
+          "p99_us": 14834.6,
+          "max_us": 16073.1,
+          "prepare_p50_us": 2772.86,
+          "hw_latency_us": 7092.23,
+          "cpu_percent": 35.3768,
+          "user_us": 1607873,
+          "system_us": 241659,
+          "heap_bytes": 752,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            7.36842,
+            19.2893,
+            19.1919,
+            94.4444
+          ]
+        },
+        {
+          "fps": 201.834,
+          "frames": 400,
+          "wall_seconds": 1.98183,
+          "p50_us": 10780.9,
+          "p90_us": 13215.2,
+          "p95_us": 13992.1,
+          "p99_us": 15226.6,
+          "max_us": 18241.4,
+          "prepare_p50_us": 2750.71,
+          "hw_latency_us": 7092.14,
+          "cpu_percent": 39.7208,
+          "user_us": 1649869,
+          "system_us": 217628,
+          "heap_bytes": 768,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            25.9067,
+            15.2284,
+            21.8274,
+            94.5
+          ]
+        },
+        {
+          "fps": 203.723,
+          "frames": 400,
+          "wall_seconds": 1.96345,
+          "p50_us": 10779.8,
+          "p90_us": 12881.8,
+          "p95_us": 13426.8,
+          "p99_us": 14539.8,
+          "max_us": 17798.2,
+          "prepare_p50_us": 2754.11,
+          "hw_latency_us": 7091.97,
+          "cpu_percent": 34.8777,
+          "user_us": 1646196,
+          "system_us": 199144,
+          "heap_bytes": 768,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            7.93651,
+            21.0256,
+            14.433,
+            94.3878
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 5,
+      "preprocess_passes": 2,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 3017.23,
+      "cpu_percent": 40.036,
+      "host_us_per_frame": 4581.09,
+      "hw_latency_us": 7093.56,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 217.143,
+        "min": 216.7,
+        "max": 217.907,
+        "spread_percent": 0.555453
+      },
+      "p50_us": {
+        "mean": 11911.1,
+        "min": 11601.5,
+        "max": 12293.3,
+        "spread_percent": 5.80865
+      },
+      "p99_us": {
+        "mean": 19281.8,
+        "min": 18972,
+        "max": 19661.2,
+        "spread_percent": 3.57437
+      },
+      "runs": [
+        {
+          "fps": 216.823,
+          "frames": 400,
+          "wall_seconds": 1.84483,
+          "p50_us": 12293.3,
+          "p90_us": 16478.3,
+          "p95_us": 17905,
+          "p99_us": 19661.2,
+          "max_us": 21902.1,
+          "prepare_p50_us": 2939.06,
+          "hw_latency_us": 7092.78,
+          "cpu_percent": 38.5144,
+          "user_us": 1653810,
+          "system_us": 178842,
+          "heap_bytes": -304,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            11.8644,
+            22.1622,
+            19.1257,
+            100
+          ]
+        },
+        {
+          "fps": 216.7,
+          "frames": 400,
+          "wall_seconds": 1.84587,
+          "p50_us": 11838.4,
+          "p90_us": 15556.9,
+          "p95_us": 16816.4,
+          "p99_us": 18972,
+          "max_us": 21255.2,
+          "prepare_p50_us": 3119.65,
+          "hw_latency_us": 7093.6,
+          "cpu_percent": 40.7913,
+          "user_us": 1678583,
+          "system_us": 159399,
+          "heap_bytes": 1088,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            20.7865,
+            19.4595,
+            22.7027,
+            99.4595
+          ]
+        },
+        {
+          "fps": 217.907,
+          "frames": 400,
+          "wall_seconds": 1.83565,
+          "p50_us": 11601.5,
+          "p90_us": 16257.4,
+          "p95_us": 17746.3,
+          "p99_us": 19212.4,
+          "max_us": 21294.9,
+          "prepare_p50_us": 2992.99,
+          "hw_latency_us": 7094.32,
+          "cpu_percent": 40.8022,
+          "user_us": 1646916,
+          "system_us": 179760,
+          "heap_bytes": 1040,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            20,
+            18.7845,
+            24.5902,
+            99.4565
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 1,
+      "preprocess_passes": 4,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 5995.54,
+      "cpu_percent": 26.1218,
+      "host_us_per_frame": 8442.07,
+      "hw_latency_us": 7086.42,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 66.5078,
+        "min": 66.3347,
+        "max": 66.7255,
+        "spread_percent": 0.587591
+      },
+      "p50_us": {
+        "mean": 8746.04,
+        "min": 8740.88,
+        "max": 8753.1,
+        "spread_percent": 0.139743
+      },
+      "p99_us": {
+        "mean": 11430.4,
+        "min": 10849,
+        "max": 11775.9,
+        "spread_percent": 8.109
+      },
+      "runs": [
+        {
+          "fps": 66.3347,
+          "frames": 400,
+          "wall_seconds": 6.03002,
+          "p50_us": 8744.12,
+          "p90_us": 9484.79,
+          "p95_us": 9784.55,
+          "p99_us": 11666.3,
+          "max_us": 13512.4,
+          "prepare_p50_us": 5999.15,
+          "hw_latency_us": 7090.19,
+          "cpu_percent": 26,
+          "user_us": 3155163,
+          "system_us": 234935,
+          "heap_bytes": 432,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            15.8784,
+            15.4104,
+            13.1448,
+            58.9491
+          ]
+        },
+        {
+          "fps": 66.7255,
+          "frames": 400,
+          "wall_seconds": 5.99471,
+          "p50_us": 8740.88,
+          "p90_us": 9410.01,
+          "p95_us": 9705.6,
+          "p99_us": 11775.9,
+          "max_us": 14257.7,
+          "prepare_p50_us": 5967.36,
+          "hw_latency_us": 7086.34,
+          "cpu_percent": 27.3759,
+          "user_us": 3172830,
+          "system_us": 186588,
+          "heap_bytes": 400,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            19.5616,
+            13.9028,
+            17.4497,
+            58.5859
+          ]
+        },
+        {
+          "fps": 66.4632,
+          "frames": 400,
+          "wall_seconds": 6.01837,
+          "p50_us": 8753.1,
+          "p90_us": 9361.25,
+          "p95_us": 9620.72,
+          "p99_us": 10849,
+          "max_us": 12091.7,
+          "prepare_p50_us": 6020.12,
+          "hw_latency_us": 7082.74,
+          "cpu_percent": 24.9895,
+          "user_us": 3165805,
+          "system_us": 215165,
+          "heap_bytes": -992,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            19.7635,
+            13.8103,
+            8.19398,
+            58.2915
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 3,
+      "preprocess_passes": 4,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 5992.89,
+      "cpu_percent": 37.3504,
+      "host_us_per_frame": 7410.05,
+      "hw_latency_us": 7077.7,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 134.563,
+        "min": 134.262,
+        "max": 135.156,
+        "spread_percent": 0.663997
+      },
+      "p50_us": {
+        "mean": 10898.6,
+        "min": 10836.5,
+        "max": 10936.8,
+        "spread_percent": 0.919937
+      },
+      "p99_us": {
+        "mean": 17004.2,
+        "min": 16022.4,
+        "max": 17600.6,
+        "spread_percent": 9.28135
+      },
+      "runs": [
+        {
+          "fps": 135.156,
+          "frames": 400,
+          "wall_seconds": 2.95955,
+          "p50_us": 10922.4,
+          "p90_us": 13718.2,
+          "p95_us": 14728.4,
+          "p99_us": 16022.4,
+          "max_us": 17844.6,
+          "prepare_p50_us": 6017.4,
+          "hw_latency_us": 7079.97,
+          "cpu_percent": 36.0614,
+          "user_us": 2781829,
+          "system_us": 168143,
+          "heap_bytes": 784,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            15.5172,
+            16.041,
+            12.1622,
+            100
+          ]
+        },
+        {
+          "fps": 134.27,
+          "frames": 400,
+          "wall_seconds": 2.97907,
+          "p50_us": 10936.8,
+          "p90_us": 14212.4,
+          "p95_us": 15160.4,
+          "p99_us": 17600.6,
+          "max_us": 20040.6,
+          "prepare_p50_us": 6005.65,
+          "hw_latency_us": 7077.66,
+          "cpu_percent": 38.4162,
+          "user_us": 2815845,
+          "system_us": 155865,
+          "heap_bytes": 736,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            9.31034,
+            25.9259,
+            17.3913,
+            99.6644
+          ]
+        },
+        {
+          "fps": 134.262,
+          "frames": 400,
+          "wall_seconds": 2.97924,
+          "p50_us": 10836.5,
+          "p90_us": 13907.4,
+          "p95_us": 15228.4,
+          "p99_us": 17389.8,
+          "max_us": 18707.3,
+          "prepare_p50_us": 5955.62,
+          "hw_latency_us": 7075.47,
+          "cpu_percent": 37.5737,
+          "user_us": 2806653,
+          "system_us": 163725,
+          "heap_bytes": 736,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            10.6529,
+            21.6667,
+            17.3913,
+            99.6656
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 5,
+      "preprocess_passes": 4,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 6061.72,
+      "cpu_percent": 39.374,
+      "host_us_per_frame": 7438.87,
+      "hw_latency_us": 7071.21,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 134.005,
+        "min": 132.907,
+        "max": 134.995,
+        "spread_percent": 1.55829
+      },
+      "p50_us": {
+        "mean": 11070.9,
+        "min": 10975.8,
+        "max": 11124.5,
+        "spread_percent": 1.3432
+      },
+      "p99_us": {
+        "mean": 16971.2,
+        "min": 16042,
+        "max": 17999.3,
+        "spread_percent": 11.5328
+      },
+      "runs": [
+        {
+          "fps": 134.114,
+          "frames": 400,
+          "wall_seconds": 2.98255,
+          "p50_us": 11112.4,
+          "p90_us": 14160.4,
+          "p95_us": 15623,
+          "p99_us": 16872.3,
+          "max_us": 19019.3,
+          "prepare_p50_us": 6057.21,
+          "hw_latency_us": 7073.24,
+          "cpu_percent": 37.7966,
+          "user_us": 2765907,
+          "system_us": 207520,
+          "heap_bytes": 1088,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            20.6186,
+            16.3265,
+            14.4295,
+            99.6656
+          ]
+        },
+        {
+          "fps": 132.907,
+          "frames": 400,
+          "wall_seconds": 3.00962,
+          "p50_us": 11124.5,
+          "p90_us": 13909,
+          "p95_us": 14691.6,
+          "p99_us": 16042,
+          "max_us": 17045.9,
+          "prepare_p50_us": 6092.55,
+          "hw_latency_us": 7071.12,
+          "cpu_percent": 43.7919,
+          "user_us": 2791245,
+          "system_us": 208130,
+          "heap_bytes": 1056,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            23.9726,
+            28.5714,
+            22.1477,
+            100
+          ]
+        },
+        {
+          "fps": 134.995,
+          "frames": 400,
+          "wall_seconds": 2.96307,
+          "p50_us": 10975.8,
+          "p90_us": 13845.5,
+          "p95_us": 15333.3,
+          "p99_us": 17999.3,
+          "max_us": 18921.8,
+          "prepare_p50_us": 6035.41,
+          "hw_latency_us": 7069.27,
+          "cpu_percent": 36.5336,
+          "user_us": 2777798,
+          "system_us": 176047,
+          "heap_bytes": 1072,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            20.2749,
+            15.5932,
+            9.86395,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 1,
+      "preprocess_passes": 8,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 12518.3,
+      "cpu_percent": 29.4342,
+      "host_us_per_frame": 14658.9,
+      "hw_latency_us": 7064.53,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 46.9914,
+        "min": 46.9325,
+        "max": 47.0656,
+        "spread_percent": 0.283276
+      },
+      "p50_us": {
+        "mean": 8600.81,
+        "min": 8593.27,
+        "max": 8609.44,
+        "spread_percent": 0.187971
+      },
+      "p99_us": {
+        "mean": 10568,
+        "min": 10481.8,
+        "max": 10672.4,
+        "spread_percent": 1.8035
+      },
+      "runs": [
+        {
+          "fps": 46.9325,
+          "frames": 400,
+          "wall_seconds": 8.52288,
+          "p50_us": 8599.73,
+          "p90_us": 9327.31,
+          "p95_us": 9613.94,
+          "p99_us": 10481.8,
+          "max_us": 12397.1,
+          "prepare_p50_us": 12572.9,
+          "hw_latency_us": 7066.81,
+          "cpu_percent": 29.6889,
+          "user_us": 5641594,
+          "system_us": 220583,
+          "heap_bytes": 1616,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            16.8847,
+            17.675,
+            13.6095,
+            70.4492
+          ]
+        },
+        {
+          "fps": 46.9761,
+          "frames": 400,
+          "wall_seconds": 8.51496,
+          "p50_us": 8609.44,
+          "p90_us": 9124.2,
+          "p95_us": 9477.98,
+          "p99_us": 10672.4,
+          "max_us": 13768.7,
+          "prepare_p50_us": 12544.1,
+          "hw_latency_us": 7064.49,
+          "cpu_percent": 28.4743,
+          "user_us": 5615597,
+          "system_us": 260404,
+          "heap_bytes": 432,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            15.22,
+            14.3868,
+            14.1677,
+            70.0946
+          ]
+        },
+        {
+          "fps": 47.0656,
+          "frames": 400,
+          "wall_seconds": 8.49877,
+          "p50_us": 8593.27,
+          "p90_us": 9266.57,
+          "p95_us": 9611.77,
+          "p99_us": 10549.7,
+          "max_us": 13730.6,
+          "prepare_p50_us": 12438.1,
+          "hw_latency_us": 7062.28,
+          "cpu_percent": 30.1394,
+          "user_us": 5622577,
+          "system_us": 229936,
+          "heap_bytes": 448,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            16.2098,
+            16.3507,
+            17.5772,
+            70.2607
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 3,
+      "preprocess_passes": 8,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 11402.9,
+      "cpu_percent": 36.8112,
+      "host_us_per_frame": 13004.8,
+      "hw_latency_us": 7058.25,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 76.7252,
+        "min": 76.6909,
+        "max": 76.7768,
+        "spread_percent": 0.111955
+      },
+      "p50_us": {
+        "mean": 9190.5,
+        "min": 8978.81,
+        "max": 9419.57,
+        "spread_percent": 4.79581
+      },
+      "p99_us": {
+        "mean": 17762.1,
+        "min": 17212.9,
+        "max": 18374.7,
+        "spread_percent": 6.54057
+      },
+      "runs": [
+        {
+          "fps": 76.7079,
+          "frames": 400,
+          "wall_seconds": 5.21459,
+          "p50_us": 8978.81,
+          "p90_us": 13288.3,
+          "p95_us": 14284.9,
+          "p99_us": 18374.7,
+          "max_us": 19802.4,
+          "prepare_p50_us": 11396.6,
+          "hw_latency_us": 7060.2,
+          "cpu_percent": 37.1194,
+          "user_us": 5047124,
+          "system_us": 156053,
+          "heap_bytes": 752,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            17.154,
+            8.10811,
+            22.5869,
+            99.8084
+          ]
+        },
+        {
+          "fps": 76.6909,
+          "frames": 400,
+          "wall_seconds": 5.21574,
+          "p50_us": 9419.57,
+          "p90_us": 13356,
+          "p95_us": 14040.1,
+          "p99_us": 17698.7,
+          "max_us": 19974.2,
+          "prepare_p50_us": 11412.2,
+          "hw_latency_us": 7058.23,
+          "cpu_percent": 36.7406,
+          "user_us": 5056602,
+          "system_us": 147312,
+          "heap_bytes": 784,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            18.0583,
+            9.24855,
+            19.112,
+            99.8084
+          ]
+        },
+        {
+          "fps": 76.7768,
+          "frames": 400,
+          "wall_seconds": 5.20991,
+          "p50_us": 9173.12,
+          "p90_us": 13142.4,
+          "p95_us": 14086.7,
+          "p99_us": 17212.9,
+          "max_us": 19711.6,
+          "prepare_p50_us": 11399.9,
+          "hw_latency_us": 7056.33,
+          "cpu_percent": 36.5736,
+          "user_us": 5023406,
+          "system_us": 175294,
+          "heap_bytes": 720,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            18.5687,
+            15.1631,
+            12.3077,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "async",
+      "depth": 5,
+      "preprocess_passes": 8,
+      "ok_runs": 3,
+      "total_runs": 3,
+      "prepare_p50_us": 11406.7,
+      "cpu_percent": 37.0176,
+      "host_us_per_frame": 13007,
+      "hw_latency_us": 7052.85,
+      "fingerprint_stable": true,
+      "fps": {
+        "mean": 76.7221,
+        "min": 76.6623,
+        "max": 76.7984,
+        "spread_percent": 0.177423
+      },
+      "p50_us": {
+        "mean": 9223.11,
+        "min": 9070.57,
+        "max": 9339.88,
+        "spread_percent": 2.92
+      },
+      "p99_us": {
+        "mean": 17060.4,
+        "min": 16349,
+        "max": 17768.9,
+        "spread_percent": 8.32283
+      },
+      "runs": [
+        {
+          "fps": 76.7055,
+          "frames": 400,
+          "wall_seconds": 5.21475,
+          "p50_us": 9258.88,
+          "p90_us": 13233.5,
+          "p95_us": 14033.5,
+          "p99_us": 16349,
+          "max_us": 19394.8,
+          "prepare_p50_us": 11377.1,
+          "hw_latency_us": 7054.53,
+          "cpu_percent": 36.837,
+          "user_us": 5088499,
+          "system_us": 115607,
+          "heap_bytes": 2176,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            19.4553,
+            15.1923,
+            12.5241,
+            99.8084
+          ]
+        },
+        {
+          "fps": 76.7984,
+          "frames": 400,
+          "wall_seconds": 5.20844,
+          "p50_us": 9070.57,
+          "p90_us": 13089.2,
+          "p95_us": 14010.5,
+          "p99_us": 17768.9,
+          "max_us": 19907.8,
+          "prepare_p50_us": 11427.4,
+          "hw_latency_us": 7052.82,
+          "cpu_percent": 36.6795,
+          "user_us": 5017788,
+          "system_us": 179469,
+          "heap_bytes": 1072,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            11.1328,
+            20.0385,
+            15.0289,
+            99.8081
+          ]
+        },
+        {
+          "fps": 76.6623,
+          "frames": 400,
+          "wall_seconds": 5.21769,
+          "p50_us": 9339.88,
+          "p90_us": 13159.6,
+          "p95_us": 14039.7,
+          "p99_us": 17063.4,
+          "max_us": 19495.1,
+          "prepare_p50_us": 11415.6,
+          "hw_latency_us": 7051.19,
+          "cpu_percent": 37.5362,
+          "user_us": 5011386,
+          "system_us": 195631,
+          "heap_bytes": 1056,
+          "dropped_samples": 0,
+          "fingerprints_agree": true,
+          "error": null,
+          "cpu_per_core_percent": [
+            12.0792,
+            15,
+            22.2649,
+            99.8084
+          ]
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    "El governor es 'ondemand'. Con 'performance' la dispersion entre ejecuciones se reduce a la mitad; sin el, un p99 comparado entre tandas puede ser ruido."
+  ]
+}

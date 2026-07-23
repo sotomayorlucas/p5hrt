@@ -1,0 +1,52 @@
+p5hrt-bench 0.1.0 (dbbf7f4-dirty)  2026-07-23T16:49:08Z
+
+MODELO
+------
+  hef                      /usr/share/hailo-models/yolov6n_h8l.hef
+  bytes por fotograma      entrada 1228800, salida 160320
+  cola asincrona           8
+
+MATRIZ
+------
+  profundidades            1,3,5
+  preprocesamiento         0,1,2,4,8 pasadas
+  repeticiones             3
+  fotogramas               400 por ejecucion
+  calentamiento            100 fotogramas
+  carga                    constante
+  afinidad                 nucleo 3
+  governor                 ondemand
+
+RESULTADOS
+----------
+  modo  vuelo  prep     fps  disp%      p50      p99  disp99%    prep      hw   CPU%  us/fot
+  ----- ----- ----- ------- ------  -------  -------  -------  ------  ------  -----  ------
+  async     1     0   111.7   0.6%   8770.2  12080.8     7.9%       -    6980   20.8    2343
+  async     3     0   337.6   1.7%   8552.4  11674.3    15.0%       -    7008   29.0    2021
+  async     5     0   353.4   0.1%  14049.9  15867.4     3.1%       -    7091   28.1    1990
+  async     1     1    96.0   0.2%   8680.4  10613.2    10.7%    1572    7094   20.1    3856
+  async     3     1   268.4   4.6%   8975.0  13958.1     1.0%    1298    7081   36.7    3284
+  async     5     1   321.1   2.3%  12764.9  18294.7     4.3%    1252    7102   37.1    3082
+  async     1     2    83.8   0.6%   8689.4  11823.3     8.9%    2989    7098   22.5    5355
+  async     3     2   203.0   0.9%  10740.4  14867.0     4.6%    2759    7092   36.7    4635
+  async     5     2   217.1   0.6%  11911.1  19281.8     3.6%    3017    7094   40.0    4581
+  async     1     4    66.5   0.6%   8746.0  11430.4     8.1%    5996    7086   26.1    8442
+  async     3     4   134.6   0.7%  10898.6  17004.2     9.3%    5993    7078   37.4    7410
+  async     5     4   134.0   1.6%  11070.9  16971.2    11.5%    6062    7071   39.4    7439
+  async     1     8    47.0   0.3%   8600.8  10568.0     1.8%   12518    7065   29.4   14659
+  async     3     8    76.7   0.1%   9190.5  17762.1     6.5%   11403    7058   36.8   13005
+  async     5     8    76.7   0.2%   9223.1  17060.4     8.3%   11407    7053   37.0   13007
+
+  Latencias en microsegundos, medias de las repeticiones correctas. disp% es
+  (max - min) / media entre repeticiones: mide si la cifra sirve para comparar
+  tandas o es ruido. prep es el coste del preprocesamiento simulado por
+  fotograma; us/fot es el tiempo de CPU del proceso por inferencia.
+
+ENTORNO
+-------
+  temperatura antes        cpu-thermal 61.7 C
+  temperatura despues      cpu-thermal 64.5 C
+
+AVISOS
+------
+  [AVISO] El governor es 'ondemand'. Con 'performance' la dispersion entre ejecuciones se reduce a la mitad; sin el, un p99 comparado entre tandas puede ser ruido.
