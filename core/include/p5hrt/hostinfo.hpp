@@ -44,6 +44,10 @@ struct MemoryInfo {
     // Limite de memoria bloqueable: relevante porque el runtime reserva y
     // fija los buffers durante el arranque.
     std::optional<int64_t> memlock_limit_bytes;
+    // Tamano de pagina. No es un detalle: decide la cobertura del TLB sobre
+    // los tensores y que kernel esta arrancado. El Pi 5 usa 16 kB con su
+    // kernel propio (kernel_2712.img) y 4 kB con el generico (kernel8.img).
+    int64_t page_size_bytes = 0;
 };
 
 struct ThermalZone {

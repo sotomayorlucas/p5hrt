@@ -216,6 +216,24 @@ void evaluate_host(const Report &report, std::vector<Finding> &findings)
                 "frecuencia varia entre ejecuciones.");
     }
 
+    // El Pi 5 arranca por defecto kernel_2712.img, con paginas de 16 kB. Ver
+    // 4 kB significa que config.txt fuerza el kernel generico kernel8.img, lo
+    // que cambia la cobertura del TLB sobre los tensores. Es una diferencia
+    // real respecto de la configuracion de fabrica y una linea base tomada asi
+    // no es comparable con una tomada en otra Pi.
+    constexpr int64_t kPi5DefaultPageSize = 16384;
+    const bool is_pi5 = report.host.cpu.board_model &&
+                        report.host.cpu.board_model->find("Raspberry Pi 5") != std::string::npos;
+    if (is_pi5 && report.host.memory.page_size_bytes > 0 &&
+        report.host.memory.page_size_bytes != kPi5DefaultPageSize) {
+        add(findings, Severity::Warn, "kernel.page_size",
+            "Paginas de " + std::to_string(report.host.memory.page_size_bytes / 1024) +
+                " kB con kernel " + report.host.os.kernel_release +
+                ". El Pi 5 usa 16 kB por defecto (kernel_2712.img); esto indica un "
+                "kernel=kernel8.img en config.txt. Afecta al TLB y hace que esta linea base "
+                "no sea comparable con la de una Pi sin ese ajuste.");
+    }
+
     if (report.host.memory.swap_total_kb && *report.host.memory.swap_total_kb > 0) {
         add(findings, Severity::Warn, "memory.swap",
             "Hay swap activa. Una sola pagina intercambiada arruina la latencia p99.");

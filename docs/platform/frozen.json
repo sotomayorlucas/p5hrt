@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-07-23T15:11:46Z",
+  "generated_at_utc": "2026-07-23T17:07:01Z",
   "build": {
     "version": "0.1.0",
-    "git_commit": "48eb297",
+    "git_commit": "dbbf7f4-dirty",
     "build_type": "RelWithDebInfo",
     "compiler": "14.2.0",
     "hailort_build_version": "4.23.0"
@@ -48,7 +48,7 @@
         {
           "id": 3,
           "governor": "ondemand",
-          "cur_khz": 2400000,
+          "cur_khz": 2200000,
           "min_khz": 1500000,
           "max_khz": 2400000
         }
@@ -56,18 +56,19 @@
     },
     "memory": {
       "total_kb": 16383724,
-      "available_kb": 13570772,
-      "free_kb": 9884908,
+      "available_kb": 13259452,
+      "free_kb": 9436328,
       "swap_total_kb": 2097148,
       "hugepages_total": null,
       "hugepages_free": null,
       "hugepage_size_kb": null,
-      "memlock_limit_bytes": 8388608
+      "memlock_limit_bytes": 8388608,
+      "page_size_bytes": 4096
     },
     "thermal": [
       {
         "type": "cpu-thermal",
-        "celsius": 60.6
+        "celsius": 60.05
       }
     ],
     "throttle": {
@@ -81,10 +82,10 @@
       "throttled_since_boot": false,
       "soft_temp_limit_since_boot": false
     },
-    "load1": 2.93,
-    "load5": 1.85,
-    "load15": 1.64,
-    "uptime_seconds": 2618
+    "load1": 2.83,
+    "load5": 1.04,
+    "load15": 1.14,
+    "uptime_seconds": 9532
   },
   "pcie": [
     {
@@ -127,8 +128,8 @@
         "boot_source": "pcie",
         "lcs": 3,
         "soc_id": "3fe8e5ce867597233b1b066adca7155737863b5f6f03c9e7f19a6c010a842626",
-        "ts0_celsius": 45.7134,
-        "ts1_celsius": 45.6629,
+        "ts0_celsius": 44.9041,
+        "ts1_celsius": 45.0558,
         "on_die_voltage": null
       }
     ]
@@ -1509,6 +1510,11 @@
       "severity": "warn",
       "code": "cpu.governor",
       "message": "Governor ondemand. MVP 0 debe comparar explicitamente contra performance; hasta entonces la frecuencia varia entre ejecuciones."
+    },
+    {
+      "severity": "warn",
+      "code": "kernel.page_size",
+      "message": "Paginas de 4 kB con kernel 6.12.62+rpt-rpi-v8. El Pi 5 usa 16 kB por defecto (kernel_2712.img); esto indica un kernel=kernel8.img en config.txt. Afecta al TLB y hace que esta linea base no sea comparable con la de una Pi sin ese ajuste."
     },
     {
       "severity": "warn",

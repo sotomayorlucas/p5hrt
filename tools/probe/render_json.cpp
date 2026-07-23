@@ -97,6 +97,7 @@ void render_json(const Report &report, std::ostream &out)
     json.member("hugepages_free", report.host.memory.hugepages_free);
     json.member("hugepage_size_kb", report.host.memory.hugepage_size_kb);
     json.member("memlock_limit_bytes", report.host.memory.memlock_limit_bytes);
+    json.member("page_size_bytes", report.host.memory.page_size_bytes);
     json.end_object();
 
     json.begin_array("thermal");

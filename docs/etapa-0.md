@@ -16,6 +16,7 @@ tomadas al congelarla. La foto reproducible completa está en
 | Reloj NNC | 400 MHz |
 | PCIe | `0001:01:00.0`, Gen 3 (8.0 GT/s), ancho x1 |
 | Sistema | Debian 13 Trixie, kernel 6.12.62+rpt-rpi-v8 aarch64 |
+| Tamaño de página | **4 kB** — `kernel8.img` forzado, no el `kernel_2712.img` de fábrica |
 | HailoRT | 4.23.0 (biblioteca, driver y firmware, todos alineados) |
 | Metapaquete | `hailo-all` 5.1.1 |
 | Toolchain | g++ 14.2.0, CMake 3.31.6, Ninja 1.12.1 |
@@ -60,11 +61,24 @@ activarse en CI cuando exista.
 `ondemand` contra `performance` de forma explícita; cambiarlo antes de medir
 destruiría el punto de comparación.
 
+### El kernel no es el de fábrica
+
+`config.txt` declara `kernel=kernel8.img` para la emulación QEMU x86_64. El Pi
+5 arranca por defecto `kernel_2712.img`, que usa páginas de 16 kB; el genérico
+usa 4 kB. Toda la línea base está tomada con 4 kB, lo que cuadruplica el número
+de páginas por tensor y reduce en la misma proporción la cobertura del TLB.
+
+No se ha cambiado, porque está puesto a propósito. Pero es una diferencia real
+respecto de una Pi de fábrica y **una línea base tomada aquí no es comparable
+con una tomada en otra máquina** sin comprobar antes este ajuste. `p5hrt-probe`
+lo avisa desde el hallazgo `kernel.page_size`. Detalles y procedimiento de
+medición en `docs/experimento-pcie.md`.
+
 ## Avisos abiertos
 
-`p5hrt-probe` informa tres avisos que hay que resolver antes de dar por buena
-una línea base. Ninguno es error, así que la plataforma queda congelada, pero
-los tres afectan a mediciones futuras:
+`p5hrt-probe` informa cuatro avisos que hay que tener presentes al interpretar
+cualquier medición. Ninguno es error, así que la plataforma queda congelada,
+pero los cuatro afectan a mediciones futuras:
 
 1. **`cpu.governor` — `ondemand`.** La frecuencia varía entre ejecuciones. MVP 0
    debe medir con ambos gobernadores y documentar la diferencia antes de elegir
@@ -75,6 +89,7 @@ los tres afectan a mediciones futuras:
 3. **`memory.memlock` — RLIMIT_MEMLOCK de 8192 kB.** Insuficiente para que el
    daemon de MVP 1 fije sus buffers. Habrá que subirlo por `limits.conf` o por
    la unidad systemd, o usar capabilities.
+4. **`kernel.page_size` — páginas de 4 kB.** Ver la sección anterior.
 
 ## Criterio de salida
 

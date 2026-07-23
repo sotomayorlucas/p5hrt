@@ -1,4 +1,4 @@
-p5hrt-probe 0.1.0 (48eb297)  2026-07-23T15:11:45Z
+p5hrt-probe 0.1.0 (dbbf7f4-dirty)  2026-07-23T17:07:00Z
 
 PLATAFORMA
 ----------
@@ -6,7 +6,7 @@ PLATAFORMA
   sistema                  Debian GNU/Linux 13 (trixie)
   kernel                   6.12.62+rpt-rpi-v8 aarch64
   hostname                 lukaze
-  uptime                   0 h 43 min
+  uptime                   2 h 38 min
 
 CPU
 ---
@@ -14,22 +14,23 @@ CPU
   soc                      raspberrypi,5-model-b
   nucleos en linea         4
   features                 fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp
-    cpu0                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
-    cpu1                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
-    cpu2                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
-    cpu3                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
-  carga                    3.10 1.86 1.65
+    cpu0                   ondemand  1900 MHz  (1500 MHz .. 2400 MHz)
+    cpu1                   ondemand  1900 MHz  (1500 MHz .. 2400 MHz)
+    cpu2                   ondemand  1900 MHz  (1500 MHz .. 2400 MHz)
+    cpu3                   ondemand  1900 MHz  (1500 MHz .. 2400 MHz)
+  carga                    2.99 1.04 1.15
 
 MEMORIA
 -------
+  tamano de pagina         4 kB
   total                    15.62 GiB (16383724 kB)
-  disponible               12.93 GiB (13557044 kB)
+  disponible               12.68 GiB (13293148 kB)
   swap                     2.00 GiB (2097148 kB)
   RLIMIT_MEMLOCK           8192 kB
 
 TERMICA
 -------
-  cpu-thermal              61.7 C
+  cpu-thermal              62.2 C
   get_throttled            0x0
     ahora                  no
     desde el arranque      no
@@ -60,7 +61,7 @@ HAILO
     boot source            pcie
     lcs                    3
     soc id                 3fe8e5ce867597233b1b066adca7155737863b5f6f03c9e7f19a6c010a842626
-    temperatura            ts0 45.7 C / ts1 45.7 C
+    temperatura            ts0 45.0 C / ts1 45.2 C
 
 MODELOS HEF
 -----------
@@ -183,6 +184,7 @@ PAQUETES
 CRITERIO DE SALIDA - ETAPA 0
 ----------------------------
   [AVISO] cpu.governor: Governor ondemand. MVP 0 debe comparar explicitamente contra performance; hasta entonces la frecuencia varia entre ejecuciones.
+  [AVISO] kernel.page_size: Paginas de 4 kB con kernel 6.12.62+rpt-rpi-v8. El Pi 5 usa 16 kB por defecto (kernel_2712.img); esto indica un kernel=kernel8.img en config.txt. Afecta al TLB y hace que esta linea base no sea comparable con la de una Pi sin ese ajuste.
   [AVISO] memory.swap: Hay swap activa. Una sola pagina intercambiada arruina la latencia p99.
   [AVISO] memory.memlock: RLIMIT_MEMLOCK es de 8192 kB. El daemon de MVP 1 necesita fijar sus buffers.
   [  ok ] hailo.arch: Arquitectura HAILO8L dentro del alcance del proyecto.
@@ -190,4 +192,4 @@ CRITERIO DE SALIDA - ETAPA 0
   [  ok ] thermal.clean: Sin limitacion registrada desde el arranque.
   [  ok ] hef.found: 18 HEF legibles encontrados.
 
-  0 error(es), 3 aviso(s).
+  0 error(es), 4 aviso(s).

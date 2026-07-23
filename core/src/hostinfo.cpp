@@ -117,6 +117,8 @@ MemoryInfo probe_memory()
     memory.hugepages_free = meminfo_kb("HugePages_Free");
     memory.hugepage_size_kb = meminfo_kb("Hugepagesize");
 
+    memory.page_size_bytes = static_cast<int64_t>(::sysconf(_SC_PAGESIZE));
+
     rlimit limit{};
     if (::getrlimit(RLIMIT_MEMLOCK, &limit) == 0) {
         memory.memlock_limit_bytes = limit.rlim_cur == RLIM_INFINITY

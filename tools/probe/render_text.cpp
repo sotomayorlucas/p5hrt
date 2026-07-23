@@ -186,6 +186,7 @@ void render_text(const Report &report, std::ostream &out)
     }
 
     heading(out, "MEMORIA");
+    field(out, "tamano de pagina", std::to_string(report.host.memory.page_size_bytes / 1024) + " kB");
     field(out, "total", gib(report.host.memory.total_kb));
     field(out, "disponible", gib(report.host.memory.available_kb));
     field(out, "swap", gib(report.host.memory.swap_total_kb));
