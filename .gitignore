@@ -1,0 +1,19 @@
+build/
+build-*/
+compile_commands.json
+.cache/
+
+# Los HEF no viven en el repositorio: models/ guarda manifiestos, no pesos.
+*.hef
+*.onnx
+
+# reports/ es material de trabajo. La foto congelada de la plataforma y las
+# lineas base aceptadas viven en docs/, que si se versiona.
+reports/
+
+# HailoRT escribe su registro en el directorio de trabajo.
+hailort.log
+.hailo/
+
+.claude/settings.local.json
+

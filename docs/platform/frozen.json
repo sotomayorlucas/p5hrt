@@ -1,0 +1,1544 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-07-23T15:08:55Z",
+  "build": {
+    "version": "0.1.0",
+    "git_commit": "unknown",
+    "build_type": "RelWithDebInfo",
+    "compiler": "14.2.0",
+    "hailort_build_version": "4.23.0"
+  },
+  "host": {
+    "os": {
+      "pretty_name": "Debian GNU/Linux 13 (trixie)",
+      "version_id": "13",
+      "hostname": "lukaze",
+      "kernel_release": "6.12.62+rpt-rpi-v8",
+      "kernel_version": "#1 SMP PREEMPT Debian 1:6.12.62-1+rpt1 (2025-12-18)",
+      "machine": "aarch64"
+    },
+    "cpu": {
+      "board_model": "Raspberry Pi 5 Model B Rev 1.1",
+      "soc": "raspberrypi,5-model-b",
+      "part": "Cortex-A76",
+      "features": "fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp",
+      "online_cores": 4,
+      "cores": [
+        {
+          "id": 0,
+          "governor": "ondemand",
+          "cur_khz": 2400000,
+          "min_khz": 1500000,
+          "max_khz": 2400000
+        },
+        {
+          "id": 1,
+          "governor": "ondemand",
+          "cur_khz": 2400000,
+          "min_khz": 1500000,
+          "max_khz": 2400000
+        },
+        {
+          "id": 2,
+          "governor": "ondemand",
+          "cur_khz": 2400000,
+          "min_khz": 1500000,
+          "max_khz": 2400000
+        },
+        {
+          "id": 3,
+          "governor": "ondemand",
+          "cur_khz": 2400000,
+          "min_khz": 1500000,
+          "max_khz": 2400000
+        }
+      ]
+    },
+    "memory": {
+      "total_kb": 16383724,
+      "available_kb": 13787872,
+      "free_kb": 10169168,
+      "swap_total_kb": 2097148,
+      "hugepages_total": null,
+      "hugepages_free": null,
+      "hugepage_size_kb": null,
+      "memlock_limit_bytes": 8388608
+    },
+    "thermal": [
+      {
+        "type": "cpu-thermal",
+        "celsius": 59.5
+      }
+    ],
+    "throttle": {
+      "raw": 0,
+      "undervoltage_now": false,
+      "freq_capped_now": false,
+      "throttled_now": false,
+      "soft_temp_limit_now": false,
+      "undervoltage_since_boot": false,
+      "freq_capped_since_boot": false,
+      "throttled_since_boot": false,
+      "soft_temp_limit_since_boot": false
+    },
+    "load1": 1.84,
+    "load5": 1.45,
+    "load15": 1.53,
+    "uptime_seconds": 2446
+  },
+  "pcie": [
+    {
+      "bdf": "0001:01:00.0",
+      "vendor_id": "0x1e60",
+      "device_id": "0x2864",
+      "driver": "hailo",
+      "current_link_speed": "8.0 GT/s PCIe",
+      "max_link_speed": "8.0 GT/s PCIe",
+      "current_link_width": 1,
+      "max_link_width": 4
+    }
+  ],
+  "hailo": {
+    "library_version": "4.23.0",
+    "driver_version": "4.23.0",
+    "scan_error": null,
+    "device_nodes": [
+      "/dev/hailo0"
+    ],
+    "devices": [
+      {
+        "device_id": "0001:01:00.0",
+        "error": null,
+        "board_name": "Hailo-8",
+        "architecture": "HAILO8L",
+        "serial_number": "HLDDLBB243301918",
+        "part_number": "HM21LB1C2LAE",
+        "product_name": "HAILO-8L AI ACC M.2 B+M KEY MODULE EXT TMP",
+        "protocol_version": 2,
+        "logger_version": 0,
+        "firmware": {
+          "major": 4,
+          "minor": 23,
+          "revision": 0,
+          "is_release": true,
+          "extended_context_switch_buffer": true
+        },
+        "nnc_clock_rate_hz": 400000000,
+        "boot_source": "pcie",
+        "lcs": 3,
+        "soc_id": "3fe8e5ce867597233b1b066adca7155737863b5f6f03c9e7f19a6c010a842626",
+        "ts0_celsius": 45.764,
+        "ts1_celsius": 45.8146,
+        "on_die_voltage": null
+      }
+    ]
+  },
+  "hefs": [
+    {
+      "path": "/usr/share/hailo-models/resnet_v1_50_h10.hef",
+      "size_bytes": 23499480,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "resnet_v1_50"
+      ],
+      "inputs": [
+        {
+          "name": "resnet_v1_50/input_layer1",
+          "network_name": "resnet_v1_50/resnet_v1_50",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 224,
+          "width": 224,
+          "features": 3,
+          "frame_size_bytes": 150528,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "resnet_v1_50/softmax1",
+          "network_name": "resnet_v1_50/resnet_v1_50",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 1,
+          "width": 1,
+          "features": 1000,
+          "frame_size_bytes": 1000,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/resnet_v1_50_h8l.hef",
+      "size_bytes": 45150471,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "resnet_v1_50"
+      ],
+      "inputs": [
+        {
+          "name": "resnet_v1_50/input_layer1",
+          "network_name": "resnet_v1_50/resnet_v1_50",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 224,
+          "width": 224,
+          "features": 3,
+          "frame_size_bytes": 150528,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "resnet_v1_50/softmax1",
+          "network_name": "resnet_v1_50/resnet_v1_50",
+          "format_type": "UINT8",
+          "format_order": "NC",
+          "is_nms": false,
+          "height": 1,
+          "width": 1,
+          "features": 1000,
+          "frame_size_bytes": 1000,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/scrfd_2.5g_h8l.hef",
+      "size_bytes": 5774088,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "scrfd_2_5g"
+      ],
+      "inputs": [
+        {
+          "name": "scrfd_2_5g/input_layer1",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "scrfd_2_5g/conv43",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 8,
+          "frame_size_bytes": 51200,
+          "qp_zp": 4,
+          "qp_scale": 0.0198491
+        },
+        {
+          "name": "scrfd_2_5g/conv42",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 2,
+          "frame_size_bytes": 12800,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        },
+        {
+          "name": "scrfd_2_5g/conv44",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 20,
+          "frame_size_bytes": 128000,
+          "qp_zp": 121,
+          "qp_scale": 0.0261398
+        },
+        {
+          "name": "scrfd_2_5g/conv50",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 8,
+          "frame_size_bytes": 12800,
+          "qp_zp": 0,
+          "qp_scale": 0.0317893
+        },
+        {
+          "name": "scrfd_2_5g/conv49",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 2,
+          "frame_size_bytes": 3200,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        },
+        {
+          "name": "scrfd_2_5g/conv51",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 20,
+          "frame_size_bytes": 32000,
+          "qp_zp": 115,
+          "qp_scale": 0.0369303
+        },
+        {
+          "name": "scrfd_2_5g/conv56",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 8,
+          "frame_size_bytes": 3200,
+          "qp_zp": 1,
+          "qp_scale": 0.0299247
+        },
+        {
+          "name": "scrfd_2_5g/conv55",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 2,
+          "frame_size_bytes": 800,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        },
+        {
+          "name": "scrfd_2_5g/conv57",
+          "network_name": "scrfd_2_5g/scrfd_2_5g",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 20,
+          "frame_size_bytes": 8000,
+          "qp_zp": 112,
+          "qp_scale": 0.0360076
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov11m_h10.hef",
+      "size_bytes": 27992480,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolov11m"
+      ],
+      "inputs": [
+        {
+          "name": "yolov11m/input_layer1",
+          "network_name": "yolov11m/yolov11m",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov11m/yolov8_nms_postprocess",
+          "network_name": "yolov11m/yolov11m",
+          "format_type": "FLOAT32",
+          "format_order": "HAILO NMS BY CLASS",
+          "is_nms": true,
+          "height": null,
+          "width": null,
+          "features": null,
+          "frame_size_bytes": 160320,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov5n_seg_h10.hef",
+      "size_bytes": 3530376,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolov5n_seg"
+      ],
+      "inputs": [
+        {
+          "name": "yolov5n_seg/input_layer1",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov5n_seg/conv63",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 160,
+          "width": 160,
+          "features": 32,
+          "frame_size_bytes": 819200,
+          "qp_zp": 15,
+          "qp_scale": 0.019935
+        },
+        {
+          "name": "yolov5n_seg/conv61",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT16",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 351,
+          "frame_size_bytes": 280800,
+          "qp_zp": 20458,
+          "qp_scale": 0.000671913
+        },
+        {
+          "name": "yolov5n_seg/conv55",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT16",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 351,
+          "frame_size_bytes": 1123200,
+          "qp_zp": 22930,
+          "qp_scale": 0.000729033
+        },
+        {
+          "name": "yolov5n_seg/conv48",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT16",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 351,
+          "frame_size_bytes": 4492800,
+          "qp_zp": 25797,
+          "qp_scale": 0.000953822
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov5n_seg_h8.hef",
+      "size_bytes": 3964230,
+      "error": null,
+      "multi_context": false,
+      "network_groups": [
+        "yolov5n_seg"
+      ],
+      "inputs": [
+        {
+          "name": "yolov5n_seg/input_layer1",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov5n_seg/conv63",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 160,
+          "width": 160,
+          "features": 32,
+          "frame_size_bytes": 819200,
+          "qp_zp": 15,
+          "qp_scale": 0.019935
+        },
+        {
+          "name": "yolov5n_seg/conv61",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT16",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 351,
+          "frame_size_bytes": 280800,
+          "qp_zp": 20458,
+          "qp_scale": 0.000671913
+        },
+        {
+          "name": "yolov5n_seg/conv55",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT16",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 351,
+          "frame_size_bytes": 1123200,
+          "qp_zp": 22930,
+          "qp_scale": 0.000729033
+        },
+        {
+          "name": "yolov5n_seg/conv48",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT16",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 351,
+          "frame_size_bytes": 4492800,
+          "qp_zp": 25797,
+          "qp_scale": 0.000953822
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov5n_seg_h8l_mz.hef",
+      "size_bytes": 7763282,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolov5n_seg"
+      ],
+      "inputs": [
+        {
+          "name": "yolov5n_seg/input_layer1",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov5n_seg/conv63",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 160,
+          "width": 160,
+          "features": 32,
+          "frame_size_bytes": 819200,
+          "qp_zp": 15,
+          "qp_scale": 0.0199393
+        },
+        {
+          "name": "yolov5n_seg/conv61",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT16",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 351,
+          "frame_size_bytes": 280800,
+          "qp_zp": 20458,
+          "qp_scale": 0.000671936
+        },
+        {
+          "name": "yolov5n_seg/conv55",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT16",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 351,
+          "frame_size_bytes": 1123200,
+          "qp_zp": 22928,
+          "qp_scale": 0.000729159
+        },
+        {
+          "name": "yolov5n_seg/conv48",
+          "network_name": "yolov5n_seg/yolov5n_seg",
+          "format_type": "UINT16",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 351,
+          "frame_size_bytes": 4492800,
+          "qp_zp": 25799,
+          "qp_scale": 0.000953361
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov5s_personface_h8l.hef",
+      "size_bytes": 27692667,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolov5s_personface"
+      ],
+      "inputs": [
+        {
+          "name": "yolov5s_personface/input_layer1",
+          "network_name": "yolov5s_personface/yolov5s_personface",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov5s_personface/yolov5_nms_postprocess",
+          "network_name": "yolov5s_personface/yolov5s_personface",
+          "format_type": "FLOAT32",
+          "format_order": "HAILO NMS BY CLASS",
+          "is_nms": true,
+          "height": null,
+          "width": null,
+          "features": null,
+          "frame_size_bytes": 3208,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov6n_h8.hef",
+      "size_bytes": 5609495,
+      "error": null,
+      "multi_context": false,
+      "network_groups": [
+        "yolov6n"
+      ],
+      "inputs": [
+        {
+          "name": "yolov6n/input_layer1",
+          "network_name": "yolov6n/yolov6n",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov6n/yolox_nms_postprocess",
+          "network_name": "yolov6n/yolov6n",
+          "format_type": "FLOAT32",
+          "format_order": "HAILO NMS BY CLASS",
+          "is_nms": true,
+          "height": null,
+          "width": null,
+          "features": null,
+          "frame_size_bytes": 160320,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov6n_h8l.hef",
+      "size_bytes": 14574566,
+      "error": null,
+      "multi_context": false,
+      "network_groups": [
+        "yolov6n"
+      ],
+      "inputs": [
+        {
+          "name": "yolov6n/input_layer1",
+          "network_name": "yolov6n/yolov6n",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov6n/yolox_nms_postprocess",
+          "network_name": "yolov6n/yolov6n",
+          "format_type": "FLOAT32",
+          "format_order": "HAILO NMS BY CLASS",
+          "is_nms": true,
+          "height": null,
+          "width": null,
+          "features": null,
+          "frame_size_bytes": 160320,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov8m_h10.hef",
+      "size_bytes": 21768656,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolov8m"
+      ],
+      "inputs": [
+        {
+          "name": "yolov8m/input_layer1",
+          "network_name": "yolov8m/yolov8m",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov8m/yolov8_nms_postprocess",
+          "network_name": "yolov8m/yolov8m",
+          "format_type": "FLOAT32",
+          "format_order": "HAILO NMS BY CLASS",
+          "is_nms": true,
+          "height": null,
+          "width": null,
+          "features": null,
+          "frame_size_bytes": 160320,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov8m_pose_h10.hef",
+      "size_bytes": 29356696,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolov8m_pose"
+      ],
+      "inputs": [
+        {
+          "name": "yolov8m_pose/input_layer1",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov8m_pose/conv90",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 64,
+          "frame_size_bytes": 25600,
+          "qp_zp": 81,
+          "qp_scale": 0.0714511
+        },
+        {
+          "name": "yolov8m_pose/conv91",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 1,
+          "frame_size_bytes": 400,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        },
+        {
+          "name": "yolov8m_pose/conv92",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT16",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 51,
+          "frame_size_bytes": 40800,
+          "qp_zp": 17384,
+          "qp_scale": 0.000593903
+        },
+        {
+          "name": "yolov8m_pose/conv75",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 64,
+          "frame_size_bytes": 102400,
+          "qp_zp": 87,
+          "qp_scale": 0.0805316
+        },
+        {
+          "name": "yolov8m_pose/conv76",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 1,
+          "frame_size_bytes": 1600,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        },
+        {
+          "name": "yolov8m_pose/conv77",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT16",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 51,
+          "frame_size_bytes": 163200,
+          "qp_zp": 17775,
+          "qp_scale": 0.00061523
+        },
+        {
+          "name": "yolov8m_pose/conv59",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 64,
+          "frame_size_bytes": 409600,
+          "qp_zp": 73,
+          "qp_scale": 0.0820759
+        },
+        {
+          "name": "yolov8m_pose/conv60",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 1,
+          "frame_size_bytes": 6400,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        },
+        {
+          "name": "yolov8m_pose/conv61",
+          "network_name": "yolov8m_pose/yolov8m_pose",
+          "format_type": "UINT16",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 51,
+          "frame_size_bytes": 652800,
+          "qp_zp": 19601,
+          "qp_scale": 0.000473449
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov8s_h8.hef",
+      "size_bytes": 10432255,
+      "error": null,
+      "multi_context": false,
+      "network_groups": [
+        "yolov8s"
+      ],
+      "inputs": [
+        {
+          "name": "yolov8s/input_layer1",
+          "network_name": "yolov8s/yolov8s",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov8s/yolov8_nms_postprocess",
+          "network_name": "yolov8s/yolov8s",
+          "format_type": "FLOAT32",
+          "format_order": "HAILO NMS BY CLASS",
+          "is_nms": true,
+          "height": null,
+          "width": null,
+          "features": null,
+          "frame_size_bytes": 160320,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov8s_h8l.hef",
+      "size_bytes": 36591775,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolov8s"
+      ],
+      "inputs": [
+        {
+          "name": "yolov8s/input_layer1",
+          "network_name": "yolov8s/yolov8s",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov8s/yolov8_nms_postprocess",
+          "network_name": "yolov8s/yolov8s",
+          "format_type": "FLOAT32",
+          "format_order": "HAILO NMS BY CLASS",
+          "is_nms": true,
+          "height": null,
+          "width": null,
+          "features": null,
+          "frame_size_bytes": 160320,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov8s_pose_h10.hef",
+      "size_bytes": 13645296,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolov8s_pose"
+      ],
+      "inputs": [
+        {
+          "name": "yolov8s_pose/input_layer1",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov8s_pose/conv70",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 64,
+          "frame_size_bytes": 25600,
+          "qp_zp": 84,
+          "qp_scale": 0.07982
+        },
+        {
+          "name": "yolov8s_pose/conv71",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 1,
+          "frame_size_bytes": 400,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        },
+        {
+          "name": "yolov8s_pose/conv72",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT16",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 51,
+          "frame_size_bytes": 40800,
+          "qp_zp": 17223,
+          "qp_scale": 0.000618841
+        },
+        {
+          "name": "yolov8s_pose/conv57",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 64,
+          "frame_size_bytes": 102400,
+          "qp_zp": 72,
+          "qp_scale": 0.0740605
+        },
+        {
+          "name": "yolov8s_pose/conv58",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 1,
+          "frame_size_bytes": 1600,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        },
+        {
+          "name": "yolov8s_pose/conv59",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT16",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 51,
+          "frame_size_bytes": 163200,
+          "qp_zp": 19190,
+          "qp_scale": 0.000525179
+        },
+        {
+          "name": "yolov8s_pose/conv43",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 64,
+          "frame_size_bytes": 409600,
+          "qp_zp": 62,
+          "qp_scale": 0.0750784
+        },
+        {
+          "name": "yolov8s_pose/conv44",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 1,
+          "frame_size_bytes": 6400,
+          "qp_zp": 0,
+          "qp_scale": 0.00392157
+        },
+        {
+          "name": "yolov8s_pose/conv45",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT16",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 51,
+          "frame_size_bytes": 652800,
+          "qp_zp": 18260,
+          "qp_scale": 0.000423051
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov8s_pose_h8.hef",
+      "size_bytes": 10156366,
+      "error": null,
+      "multi_context": false,
+      "network_groups": [
+        "yolov8s_pose"
+      ],
+      "inputs": [
+        {
+          "name": "yolov8s_pose/input_layer1",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov8s_pose/conv70",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 64,
+          "frame_size_bytes": 25600,
+          "qp_zp": 108,
+          "qp_scale": 0.0845729
+        },
+        {
+          "name": "yolov8s_pose/conv71",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 1,
+          "frame_size_bytes": 400,
+          "qp_zp": 0,
+          "qp_scale": 0.0037625
+        },
+        {
+          "name": "yolov8s_pose/conv72",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 51,
+          "frame_size_bytes": 20400,
+          "qp_zp": 145,
+          "qp_scale": 0.0900052
+        },
+        {
+          "name": "yolov8s_pose/conv57",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 64,
+          "frame_size_bytes": 102400,
+          "qp_zp": 77,
+          "qp_scale": 0.0713055
+        },
+        {
+          "name": "yolov8s_pose/conv58",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 1,
+          "frame_size_bytes": 1600,
+          "qp_zp": 0,
+          "qp_scale": 0.00349152
+        },
+        {
+          "name": "yolov8s_pose/conv59",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 51,
+          "frame_size_bytes": 81600,
+          "qp_zp": 161,
+          "qp_scale": 0.0788037
+        },
+        {
+          "name": "yolov8s_pose/conv43",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 64,
+          "frame_size_bytes": 409600,
+          "qp_zp": 60,
+          "qp_scale": 0.0726189
+        },
+        {
+          "name": "yolov8s_pose/conv44",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 1,
+          "frame_size_bytes": 6400,
+          "qp_zp": 0,
+          "qp_scale": 0.00240959
+        },
+        {
+          "name": "yolov8s_pose/conv45",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 51,
+          "frame_size_bytes": 326400,
+          "qp_zp": 148,
+          "qp_scale": 0.0588614
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolov8s_pose_h8l_pi.hef",
+      "size_bytes": 24551115,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolov8s_pose"
+      ],
+      "inputs": [
+        {
+          "name": "yolov8s_pose/input_layer1",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolov8s_pose/conv70",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 64,
+          "frame_size_bytes": 25600,
+          "qp_zp": 86,
+          "qp_scale": 0.0700827
+        },
+        {
+          "name": "yolov8s_pose/conv71",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 1,
+          "frame_size_bytes": 400,
+          "qp_zp": 0,
+          "qp_scale": 0.00363869
+        },
+        {
+          "name": "yolov8s_pose/conv72",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 20,
+          "width": 20,
+          "features": 51,
+          "frame_size_bytes": 20400,
+          "qp_zp": 127,
+          "qp_scale": 0.0728863
+        },
+        {
+          "name": "yolov8s_pose/conv57",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 64,
+          "frame_size_bytes": 102400,
+          "qp_zp": 76,
+          "qp_scale": 0.0710135
+        },
+        {
+          "name": "yolov8s_pose/conv58",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 1,
+          "frame_size_bytes": 1600,
+          "qp_zp": 0,
+          "qp_scale": 0.00321732
+        },
+        {
+          "name": "yolov8s_pose/conv59",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 40,
+          "width": 40,
+          "features": 51,
+          "frame_size_bytes": 81600,
+          "qp_zp": 158,
+          "qp_scale": 0.0699383
+        },
+        {
+          "name": "yolov8s_pose/conv43",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 64,
+          "frame_size_bytes": 409600,
+          "qp_zp": 69,
+          "qp_scale": 0.0746287
+        },
+        {
+          "name": "yolov8s_pose/conv44",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 1,
+          "frame_size_bytes": 6400,
+          "qp_zp": 0,
+          "qp_scale": 0.00242292
+        },
+        {
+          "name": "yolov8s_pose/conv45",
+          "network_name": "yolov8s_pose/yolov8s_pose",
+          "format_type": "UINT8",
+          "format_order": "FCR",
+          "is_nms": false,
+          "height": 80,
+          "width": 80,
+          "features": 51,
+          "frame_size_bytes": 326400,
+          "qp_zp": 143,
+          "qp_scale": 0.0518967
+        }
+      ]
+    },
+    {
+      "path": "/usr/share/hailo-models/yolox_s_leaky_h8l_rpi.hef",
+      "size_bytes": 22412459,
+      "error": null,
+      "multi_context": true,
+      "network_groups": [
+        "yolox_s_leaky"
+      ],
+      "inputs": [
+        {
+          "name": "yolox_s_leaky/input_layer1",
+          "network_name": "yolox_s_leaky/yolox_s_leaky",
+          "format_type": "UINT8",
+          "format_order": "NHWC",
+          "is_nms": false,
+          "height": 640,
+          "width": 640,
+          "features": 3,
+          "frame_size_bytes": 1228800,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "yolox_s_leaky/yolox_nms_postprocess",
+          "network_name": "yolox_s_leaky/yolox_s_leaky",
+          "format_type": "FLOAT32",
+          "format_order": "HAILO NMS BY CLASS",
+          "is_nms": true,
+          "height": null,
+          "width": null,
+          "features": null,
+          "frame_size_bytes": 160320,
+          "qp_zp": 0,
+          "qp_scale": 1
+        }
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "name": "hailo-all",
+      "version": "5.1.1"
+    },
+    {
+      "name": "hailo-models",
+      "version": "1.0.0-2"
+    },
+    {
+      "name": "hailo-tappas-core",
+      "version": "5.1.0"
+    },
+    {
+      "name": "hailort",
+      "version": "4.23.0"
+    },
+    {
+      "name": "hailort-pcie-driver",
+      "version": "4.23.0"
+    },
+    {
+      "name": "rpicam-apps-hailo-postprocess",
+      "version": "1.11.1-1"
+    }
+  ],
+  "boot_config_pcie": [
+    "dtparam=pciex1",
+    "dtparam=pciex1_gen=3"
+  ],
+  "findings": [
+    {
+      "severity": "warn",
+      "code": "cpu.governor",
+      "message": "Governor ondemand. MVP 0 debe comparar explicitamente contra performance; hasta entonces la frecuencia varia entre ejecuciones."
+    },
+    {
+      "severity": "warn",
+      "code": "memory.swap",
+      "message": "Hay swap activa. Una sola pagina intercambiada arruina la latencia p99."
+    },
+    {
+      "severity": "warn",
+      "code": "memory.memlock",
+      "message": "RLIMIT_MEMLOCK es de 8192 kB. El daemon de MVP 1 necesita fijar sus buffers."
+    },
+    {
+      "severity": "ok",
+      "code": "hailo.arch",
+      "message": "Arquitectura HAILO8L dentro del alcance del proyecto."
+    },
+    {
+      "severity": "ok",
+      "code": "pcie.gen3",
+      "message": "0001:01:00.0 enlazado a Gen 3 (8.0 GT/s PCIe)."
+    },
+    {
+      "severity": "ok",
+      "code": "thermal.clean",
+      "message": "Sin limitacion registrada desde el arranque."
+    },
+    {
+      "severity": "ok",
+      "code": "hef.found",
+      "message": "18 HEF legibles encontrados."
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+p5hrt-probe 0.1.0 (unknown)  2026-07-23T15:08:54Z
+
+PLATAFORMA
+----------
+  placa                    Raspberry Pi 5 Model B Rev 1.1
+  sistema                  Debian GNU/Linux 13 (trixie)
+  kernel                   6.12.62+rpt-rpi-v8 aarch64
+  hostname                 lukaze
+  uptime                   0 h 40 min
+
+CPU
+---
+  nucleo                   Cortex-A76
+  soc                      raspberrypi,5-model-b
+  nucleos en linea         4
+  features                 fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp
+    cpu0                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
+    cpu1                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
+    cpu2                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
+    cpu3                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
+  carga                    1.84 1.45 1.53
+
+MEMORIA
+-------
+  total                    15.62 GiB (16383724 kB)
+  disponible               13.23 GiB (13870264 kB)
+  swap                     2.00 GiB (2097148 kB)
+  RLIMIT_MEMLOCK           8192 kB
+
+TERMICA
+-------
+  cpu-thermal              60.0 C
+  get_throttled            0x0
+    ahora                  no
+    desde el arranque      no
+
+PCIe
+----
+  0001:01:00.0             0x1e60:0x2864  driver hailo
+    velocidad              8.0 GT/s PCIe  (max 8.0 GT/s PCIe)
+    ancho                  1x  (max 4x)
+  config.txt               dtparam=pciex1
+  config.txt               dtparam=pciex1_gen=3
+
+HAILO
+-----
+  libhailort               4.23.0
+  driver hailo_pci         4.23.0
+  nodos                    /dev/hailo0
+
+  Dispositivo 0001:01:00.0
+    arquitectura           HAILO8L
+    board name             Hailo-8
+    producto               HAILO-8L AI ACC M.2 B+M KEY MODULE EXT TMP
+    part number            HM21LB1C2LAE
+    numero de serie        HLDDLBB243301918
+    firmware               4.23.0 (release, extended context switch buffer)
+    protocolo              2
+    reloj NNC              400 MHz
+    boot source            pcie
+    lcs                    3
+    soc id                 3fe8e5ce867597233b1b066adca7155737863b5f6f03c9e7f19a6c010a842626
+    temperatura            ts0 45.8 C / ts1 45.7 C
+
+MODELOS HEF
+-----------
+    22.4 MiB  /usr/share/hailo-models/resnet_v1_50_h10.hef
+              in   224x224x3 UINT8 NHWC  150528 B  resnet_v1_50/input_layer1
+              out  1x1x1000 UINT8 FCR  1000 B  resnet_v1_50/softmax1
+    43.1 MiB  /usr/share/hailo-models/resnet_v1_50_h8l.hef
+              in   224x224x3 UINT8 NHWC  150528 B  resnet_v1_50/input_layer1
+              out  1x1x1000 UINT8 NC  1000 B  resnet_v1_50/softmax1
+     5.5 MiB  /usr/share/hailo-models/scrfd_2.5g_h8l.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  scrfd_2_5g/input_layer1
+              out  80x80x8 UINT8 NHWC  51200 B  scrfd_2_5g/conv43
+              out  80x80x2 UINT8 NHWC  12800 B  scrfd_2_5g/conv42
+              out  80x80x20 UINT8 FCR  128000 B  scrfd_2_5g/conv44
+              out  40x40x8 UINT8 NHWC  12800 B  scrfd_2_5g/conv50
+              out  40x40x2 UINT8 NHWC  3200 B  scrfd_2_5g/conv49
+              out  40x40x20 UINT8 FCR  32000 B  scrfd_2_5g/conv51
+              out  20x20x8 UINT8 NHWC  3200 B  scrfd_2_5g/conv56
+              out  20x20x2 UINT8 NHWC  800 B  scrfd_2_5g/conv55
+              out  20x20x20 UINT8 FCR  8000 B  scrfd_2_5g/conv57
+    26.7 MiB  /usr/share/hailo-models/yolov11m_h10.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov11m/input_layer1
+              out  NMS FLOAT32 HAILO NMS BY CLASS  160320 B  yolov11m/yolov8_nms_postprocess
+     3.4 MiB  /usr/share/hailo-models/yolov5n_seg_h10.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov5n_seg/input_layer1
+              out  160x160x32 UINT8 NHWC  819200 B  yolov5n_seg/conv63
+              out  20x20x351 UINT16 NHWC  280800 B  yolov5n_seg/conv61
+              out  40x40x351 UINT16 NHWC  1123200 B  yolov5n_seg/conv55
+              out  80x80x351 UINT16 NHWC  4492800 B  yolov5n_seg/conv48
+     3.8 MiB  /usr/share/hailo-models/yolov5n_seg_h8.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov5n_seg/input_layer1
+              out  160x160x32 UINT8 FCR  819200 B  yolov5n_seg/conv63
+              out  20x20x351 UINT16 FCR  280800 B  yolov5n_seg/conv61
+              out  40x40x351 UINT16 FCR  1123200 B  yolov5n_seg/conv55
+              out  80x80x351 UINT16 FCR  4492800 B  yolov5n_seg/conv48
+     7.4 MiB  /usr/share/hailo-models/yolov5n_seg_h8l_mz.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov5n_seg/input_layer1
+              out  160x160x32 UINT8 FCR  819200 B  yolov5n_seg/conv63
+              out  20x20x351 UINT16 FCR  280800 B  yolov5n_seg/conv61
+              out  40x40x351 UINT16 FCR  1123200 B  yolov5n_seg/conv55
+              out  80x80x351 UINT16 FCR  4492800 B  yolov5n_seg/conv48
+    26.4 MiB  /usr/share/hailo-models/yolov5s_personface_h8l.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov5s_personface/input_layer1
+              out  NMS FLOAT32 HAILO NMS BY CLASS  3208 B  yolov5s_personface/yolov5_nms_postprocess
+     5.3 MiB  /usr/share/hailo-models/yolov6n_h8.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov6n/input_layer1
+              out  NMS FLOAT32 HAILO NMS BY CLASS  160320 B  yolov6n/yolox_nms_postprocess
+    13.9 MiB  /usr/share/hailo-models/yolov6n_h8l.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov6n/input_layer1
+              out  NMS FLOAT32 HAILO NMS BY CLASS  160320 B  yolov6n/yolox_nms_postprocess
+    20.8 MiB  /usr/share/hailo-models/yolov8m_h10.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov8m/input_layer1
+              out  NMS FLOAT32 HAILO NMS BY CLASS  160320 B  yolov8m/yolov8_nms_postprocess
+    28.0 MiB  /usr/share/hailo-models/yolov8m_pose_h10.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov8m_pose/input_layer1
+              out  20x20x64 UINT8 NHWC  25600 B  yolov8m_pose/conv90
+              out  20x20x1 UINT8 NHWC  400 B  yolov8m_pose/conv91
+              out  20x20x51 UINT16 NHWC  40800 B  yolov8m_pose/conv92
+              out  40x40x64 UINT8 NHWC  102400 B  yolov8m_pose/conv75
+              out  40x40x1 UINT8 NHWC  1600 B  yolov8m_pose/conv76
+              out  40x40x51 UINT16 NHWC  163200 B  yolov8m_pose/conv77
+              out  80x80x64 UINT8 NHWC  409600 B  yolov8m_pose/conv59
+              out  80x80x1 UINT8 NHWC  6400 B  yolov8m_pose/conv60
+              out  80x80x51 UINT16 NHWC  652800 B  yolov8m_pose/conv61
+     9.9 MiB  /usr/share/hailo-models/yolov8s_h8.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov8s/input_layer1
+              out  NMS FLOAT32 HAILO NMS BY CLASS  160320 B  yolov8s/yolov8_nms_postprocess
+    34.9 MiB  /usr/share/hailo-models/yolov8s_h8l.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov8s/input_layer1
+              out  NMS FLOAT32 HAILO NMS BY CLASS  160320 B  yolov8s/yolov8_nms_postprocess
+    13.0 MiB  /usr/share/hailo-models/yolov8s_pose_h10.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov8s_pose/input_layer1
+              out  20x20x64 UINT8 NHWC  25600 B  yolov8s_pose/conv70
+              out  20x20x1 UINT8 NHWC  400 B  yolov8s_pose/conv71
+              out  20x20x51 UINT16 NHWC  40800 B  yolov8s_pose/conv72
+              out  40x40x64 UINT8 NHWC  102400 B  yolov8s_pose/conv57
+              out  40x40x1 UINT8 NHWC  1600 B  yolov8s_pose/conv58
+              out  40x40x51 UINT16 NHWC  163200 B  yolov8s_pose/conv59
+              out  80x80x64 UINT8 NHWC  409600 B  yolov8s_pose/conv43
+              out  80x80x1 UINT8 NHWC  6400 B  yolov8s_pose/conv44
+              out  80x80x51 UINT16 NHWC  652800 B  yolov8s_pose/conv45
+     9.7 MiB  /usr/share/hailo-models/yolov8s_pose_h8.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov8s_pose/input_layer1
+              out  20x20x64 UINT8 FCR  25600 B  yolov8s_pose/conv70
+              out  20x20x1 UINT8 NHWC  400 B  yolov8s_pose/conv71
+              out  20x20x51 UINT8 FCR  20400 B  yolov8s_pose/conv72
+              out  40x40x64 UINT8 FCR  102400 B  yolov8s_pose/conv57
+              out  40x40x1 UINT8 NHWC  1600 B  yolov8s_pose/conv58
+              out  40x40x51 UINT8 FCR  81600 B  yolov8s_pose/conv59
+              out  80x80x64 UINT8 FCR  409600 B  yolov8s_pose/conv43
+              out  80x80x1 UINT8 NHWC  6400 B  yolov8s_pose/conv44
+              out  80x80x51 UINT8 FCR  326400 B  yolov8s_pose/conv45
+    23.4 MiB  /usr/share/hailo-models/yolov8s_pose_h8l_pi.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolov8s_pose/input_layer1
+              out  20x20x64 UINT8 FCR  25600 B  yolov8s_pose/conv70
+              out  20x20x1 UINT8 NHWC  400 B  yolov8s_pose/conv71
+              out  20x20x51 UINT8 FCR  20400 B  yolov8s_pose/conv72
+              out  40x40x64 UINT8 FCR  102400 B  yolov8s_pose/conv57
+              out  40x40x1 UINT8 NHWC  1600 B  yolov8s_pose/conv58
+              out  40x40x51 UINT8 FCR  81600 B  yolov8s_pose/conv59
+              out  80x80x64 UINT8 FCR  409600 B  yolov8s_pose/conv43
+              out  80x80x1 UINT8 FCR  6400 B  yolov8s_pose/conv44
+              out  80x80x51 UINT8 FCR  326400 B  yolov8s_pose/conv45
+    21.4 MiB  /usr/share/hailo-models/yolox_s_leaky_h8l_rpi.hef
+              in   640x640x3 UINT8 NHWC  1228800 B  yolox_s_leaky/input_layer1
+              out  NMS FLOAT32 HAILO NMS BY CLASS  160320 B  yolox_s_leaky/yolox_nms_postprocess
+
+PAQUETES
+--------
+  hailo-all                5.1.1
+  hailo-models             1.0.0-2
+  hailo-tappas-core        5.1.0
+  hailort                  4.23.0
+  hailort-pcie-driver      4.23.0
+  rpicam-apps-hailo-postprocess 1.11.1-1
+  compilador               14.2.0
+  build type               RelWithDebInfo
+  HailoRT (build)          4.23.0
+
+CRITERIO DE SALIDA - ETAPA 0
+----------------------------
+  [AVISO] cpu.governor: Governor ondemand. MVP 0 debe comparar explicitamente contra performance; hasta entonces la frecuencia varia entre ejecuciones.
+  [AVISO] memory.swap: Hay swap activa. Una sola pagina intercambiada arruina la latencia p99.
+  [AVISO] memory.memlock: RLIMIT_MEMLOCK es de 8192 kB. El daemon de MVP 1 necesita fijar sus buffers.
+  [  ok ] hailo.arch: Arquitectura HAILO8L dentro del alcance del proyecto.
+  [  ok ] pcie.gen3: 0001:01:00.0 enlazado a Gen 3 (8.0 GT/s PCIe).
+  [  ok ] thermal.clean: Sin limitacion registrada desde el arranque.
+  [  ok ] hef.found: 18 HEF legibles encontrados.
+
+  0 error(es), 3 aviso(s).
