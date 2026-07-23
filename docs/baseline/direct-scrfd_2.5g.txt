@@ -1,0 +1,65 @@
+p5hrt-direct 0.1.0 (e8918db-dirty)  2026-07-23T15:31:20Z
+
+MODELO
+------
+  hef                      /usr/share/hailo-models/scrfd_2.5g_h8l.hef
+  entrada                  640x640x3 UINT8 NHWC  1228800 B  scrfd_2_5g/input_layer1
+  salida                   80x80x8 UINT8 NHWC  51200 B  scrfd_2_5g/conv43
+  salida                   80x80x2 UINT8 NHWC  12800 B  scrfd_2_5g/conv42
+  salida                   80x80x20 UINT8 FCR  128000 B  scrfd_2_5g/conv44
+  salida                   40x40x8 UINT8 NHWC  12800 B  scrfd_2_5g/conv50
+  salida                   40x40x2 UINT8 NHWC  3200 B  scrfd_2_5g/conv49
+  salida                   40x40x20 UINT8 FCR  32000 B  scrfd_2_5g/conv51
+  salida                   20x20x8 UINT8 NHWC  3200 B  scrfd_2_5g/conv56
+  salida                   20x20x2 UINT8 NHWC  800 B  scrfd_2_5g/conv55
+  salida                   20x20x20 UINT8 FCR  8000 B  scrfd_2_5g/conv57
+  bytes por fotograma      entrada 1228800, salida 252000
+  cola asincrona           8
+
+CONFIGURACION
+-------------
+  buffers                  alineados a pagina, dma_map, pre-tocados
+  planificador             desactivado
+  fotogramas por fase      600
+  calentamiento            150 fotogramas
+  afinidad                 nucleo 3
+  batch                    por defecto del modelo
+
+RESULTADOS
+----------
+  modo   vuelo  fotog.      fps       p50       p90       p95       p99       max        hw
+  ----- ------ ------- --------  --------  --------  --------  --------  --------  --------
+  sync       1     600    166.5    5710.7    6807.2    7374.5    8848.4   12346.8    5002.6
+  async      1     600    167.2    5700.2    6617.7    7080.9    9091.4   11558.8    5008.0
+  async      2     600    176.1   11335.0   11988.0   12465.2   14518.1   17944.1    5071.7
+  async      4     600    176.1   22686.1   23374.0   23765.4   26173.2   27519.1    5103.9
+
+  Latencias en microsegundos. En asincrono la latencia incluye la espera en cola,
+  que es lo que ve la aplicacion; hw es el tiempo dentro del Hailo.
+
+RECURSOS POR FASE
+-----------------
+  modo   vuelo    heap D   maxrss D   fallos m.   fallos M.   ctx vol/inv
+  ----- ------ --------- ---------- ----------- ----------- -------------
+  sync       1         0         0 kB           4           0    6619/2290  
+  async      1         0         0 kB           1           0    6559/2191  
+  async      2     -2896         0 kB           1           0    6247/2827  
+  async      4        16         0 kB           1           0    6301/2368  
+
+  heap D es la variacion de mallinfo2 durante la fase de medicion. Distinto de
+  cero significa que se asigna memoria despues del calentamiento.
+
+ENTORNO
+-------
+  temperatura antes        cpu-thermal 60.0 C
+  temperatura despues      cpu-thermal 59.0 C
+  frecuencia antes         2400 2400 2400 2400 MHz
+  frecuencia despues       2400 2400 2400 2400 MHz
+  governor                 ondemand
+  throttling durante       no
+
+COMPROBACIONES
+--------------
+  [  ok ] huella de salida identica en todas las fases: 594b9c1ef3046397
+  [  ok ] los slots de un mismo pase coinciden entre si
+  [  ok ] 0.03 bytes de heap por fotograma en el peor caso

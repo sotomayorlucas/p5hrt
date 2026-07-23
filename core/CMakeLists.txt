@@ -1,7 +1,10 @@
 add_library(p5hrt_core STATIC
     src/json.cpp
     src/sysread.cpp
-    src/hostinfo.cpp)
+    src/hostinfo.cpp
+    src/stats.cpp
+    src/page_buffer.cpp
+    src/resource_usage.cpp)
 
 target_include_directories(p5hrt_core PUBLIC include)
 target_link_libraries(p5hrt_core PUBLIC Threads::Threads)

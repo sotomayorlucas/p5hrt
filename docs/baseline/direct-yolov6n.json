@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-07-23T15:30:32Z",
+  "version": "0.1.0",
+  "git_commit": "e8918db-dirty",
+  "build_type": "RelWithDebInfo",
+  "hailort_version": "4.23.0",
+  "options": {
+    "hef_path": "/usr/share/hailo-models/yolov6n_h8l.hef",
+    "device_id": "",
+    "frames": 1200,
+    "duration_seconds": 0,
+    "warmup_frames": 150,
+    "batch_size": 0,
+    "aligned_buffers": true,
+    "dma_map": true,
+    "prefault": true,
+    "measure_hw_latency": true,
+    "use_scheduler": false,
+    "affinity_cpu": 3,
+    "seed": 24301,
+    "timeout_ms": 10000,
+    "in_flight": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      8
+    ]
+  },
+  "model": {
+    "hef_path": "/usr/share/hailo-models/yolov6n_h8l.hef",
+    "input_bytes_per_frame": 1228800,
+    "output_bytes_per_frame": 160320,
+    "async_queue_size": 8,
+    "inputs": [
+      {
+        "name": "yolov6n/input_layer1",
+        "frame_size": 1228800,
+        "is_nms": false,
+        "height": 640,
+        "width": 640,
+        "features": 3,
+        "format_type": "UINT8",
+        "format_order": "NHWC"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "yolov6n/yolox_nms_postprocess",
+        "frame_size": 160320,
+        "is_nms": true,
+        "height": 0,
+        "width": 0,
+        "features": 0,
+        "format_type": "FLOAT32",
+        "format_order": "HAILO NMS BY CLASS"
+      }
+    ]
+  },
+  "host_before": {
+    "governor": "ondemand",
+    "throttled_now": false,
+    "throttled_since_boot": false,
+    "throttle_raw": 0,
+    "thermal": [
+      {
+        "type": "cpu-thermal",
+        "celsius": 58.95
+      }
+    ],
+    "cpu_khz": [
+      2400000,
+      2400000,
+      2400000,
+      2400000
+    ]
+  },
+  "host_after": {
+    "governor": "ondemand",
+    "throttled_now": false,
+    "throttled_since_boot": false,
+    "throttle_raw": 0,
+    "thermal": [
+      {
+        "type": "cpu-thermal",
+        "celsius": 58.4
+      }
+    ],
+    "cpu_khz": [
+      2400000,
+      2400000,
+      2400000,
+      2400000
+    ]
+  },
+  "phases": [
+    {
+      "mode": "sync",
+      "in_flight": 1,
+      "frames": 1200,
+      "wall_seconds": 10.3126,
+      "fps": 116.362,
+      "hw_latency_us": 6980.24,
+      "dropped_samples": 0,
+      "fingerprint": "9374abf2074e1e83",
+      "fingerprints_agree": true,
+      "error": null,
+      "latency_us": {
+        "count": 1200,
+        "min": 8219.02,
+        "max": 15634,
+        "mean": 8593.35,
+        "stddev": 701.874,
+        "p50": 8347.1,
+        "p90": 9192.04,
+        "p95": 9603.89,
+        "p99": 12193
+      },
+      "usage_delta": {
+        "heap_bytes": 0,
+        "max_rss_kb": 0,
+        "minor_faults": 2,
+        "major_faults": 0,
+        "voluntary_switches": 31028,
+        "involuntary_switches": 22036
+      }
+    },
+    {
+      "mode": "async",
+      "in_flight": 1,
+      "frames": 1200,
+      "wall_seconds": 10.3464,
+      "fps": 115.983,
+      "hw_latency_us": 6980.28,
+      "dropped_samples": 0,
+      "fingerprint": "9374abf2074e1e83",
+      "fingerprints_agree": true,
+      "error": null,
+      "latency_us": {
+        "count": 1200,
+        "min": 8214.23,
+        "max": 14625.4,
+        "mean": 8600.14,
+        "stddev": 594.623,
+        "p50": 8401.25,
+        "p90": 9089.19,
+        "p95": 9390.6,
+        "p99": 11601.3
+      },
+      "usage_delta": {
+        "heap_bytes": -16,
+        "max_rss_kb": 0,
+        "minor_faults": 2,
+        "major_faults": 0,
+        "voluntary_switches": 31574,
+        "involuntary_switches": 22394
+      }
+    },
+    {
+      "mode": "async",
+      "in_flight": 2,
+      "frames": 1200,
+      "wall_seconds": 5.10039,
+      "fps": 235.276,
+      "hw_latency_us": 6985.46,
+      "dropped_samples": 0,
+      "fingerprint": "9374abf2074e1e83",
+      "fingerprints_agree": true,
+      "error": null,
+      "latency_us": {
+        "count": 1200,
+        "min": 8209.19,
+        "max": 14575.4,
+        "mean": 8477.95,
+        "stddev": 484.554,
+        "p50": 8286.25,
+        "p90": 8955.26,
+        "p95": 9361.54,
+        "p99": 10331.7
+      },
+      "usage_delta": {
+        "heap_bytes": 16,
+        "max_rss_kb": 0,
+        "minor_faults": 2,
+        "major_faults": 0,
+        "voluntary_switches": 31570,
+        "involuntary_switches": 22191
+      }
+    },
+    {
+      "mode": "async",
+      "in_flight": 3,
+      "frames": 1200,
+      "wall_seconds": 3.49671,
+      "fps": 343.18,
+      "hw_latency_us": 7019.9,
+      "dropped_samples": 0,
+      "fingerprint": "9374abf2074e1e83",
+      "fingerprints_agree": true,
+      "error": null,
+      "latency_us": {
+        "count": 1200,
+        "min": 8367.36,
+        "max": 15038.8,
+        "mean": 8711.67,
+        "stddev": 650.673,
+        "p50": 8433.21,
+        "p90": 9479.04,
+        "p95": 9788.41,
+        "p99": 11733.7
+      },
+      "usage_delta": {
+        "heap_bytes": -16,
+        "max_rss_kb": 0,
+        "minor_faults": 2,
+        "major_faults": 0,
+        "voluntary_switches": 30169,
+        "involuntary_switches": 20500
+      }
+    },
+    {
+      "mode": "async",
+      "in_flight": 4,
+      "frames": 1200,
+      "wall_seconds": 3.40179,
+      "fps": 352.755,
+      "hw_latency_us": 7079.45,
+      "dropped_samples": 0,
+      "fingerprint": "9374abf2074e1e83",
+      "fingerprints_agree": true,
+      "error": null,
+      "latency_us": {
+        "count": 1200,
+        "min": 8778.75,
+        "max": 20237.2,
+        "mean": 11295,
+        "stddev": 582.073,
+        "p50": 11240.1,
+        "p90": 11511.3,
+        "p95": 11992.4,
+        "p99": 13620.5
+      },
+      "usage_delta": {
+        "heap_bytes": 0,
+        "max_rss_kb": 0,
+        "minor_faults": 2,
+        "major_faults": 0,
+        "voluntary_switches": 27651,
+        "involuntary_switches": 19174
+      }
+    },
+    {
+      "mode": "async",
+      "in_flight": 5,
+      "frames": 1200,
+      "wall_seconds": 3.38424,
+      "fps": 354.585,
+      "hw_latency_us": 7120.1,
+      "dropped_samples": 0,
+      "fingerprint": "9374abf2074e1e83",
+      "fingerprints_agree": true,
+      "error": null,
+      "latency_us": {
+        "count": 1200,
+        "min": 10538.8,
+        "max": 23843.4,
+        "mean": 14051.3,
+        "stddev": 619.278,
+        "p50": 14047.6,
+        "p90": 14206.6,
+        "p95": 14598.3,
+        "p99": 16320.9
+      },
+      "usage_delta": {
+        "heap_bytes": 0,
+        "max_rss_kb": 0,
+        "minor_faults": 2,
+        "major_faults": 0,
+        "voluntary_switches": 27461,
+        "involuntary_switches": 19036
+      }
+    },
+    {
+      "mode": "async",
+      "in_flight": 6,
+      "frames": 1200,
+      "wall_seconds": 3.38277,
+      "fps": 354.739,
+      "hw_latency_us": 7149.19,
+      "dropped_samples": 0,
+      "fingerprint": "9374abf2074e1e83",
+      "fingerprints_agree": true,
+      "error": null,
+      "latency_us": {
+        "count": 1200,
+        "min": 11559.4,
+        "max": 25535.1,
+        "mean": 16848.6,
+        "stddev": 633.846,
+        "p50": 16859.1,
+        "p90": 17073.5,
+        "p95": 17633.6,
+        "p99": 18692.7
+      },
+      "usage_delta": {
+        "heap_bytes": -16,
+        "max_rss_kb": 0,
+        "minor_faults": 2,
+        "major_faults": 0,
+        "voluntary_switches": 26886,
+        "involuntary_switches": 18573
+      }
+    },
+    {
+      "mode": "async",
+      "in_flight": 8,
+      "frames": 1200,
+      "wall_seconds": 3.38203,
+      "fps": 354.817,
+      "hw_latency_us": 7171.06,
+      "dropped_samples": 0,
+      "fingerprint": "9374abf2074e1e83",
+      "fingerprints_agree": true,
+      "error": null,
+      "latency_us": {
+        "count": 1200,
+        "min": 10843.4,
+        "max": 30416.4,
+        "mean": 22458,
+        "stddev": 683.764,
+        "p50": 22486.2,
+        "p90": 22651,
+        "p95": 23133.8,
+        "p99": 23889
+      },
+      "usage_delta": {
+        "heap_bytes": 0,
+        "max_rss_kb": 0,
+        "minor_faults": 2,
+        "major_faults": 0,
+        "voluntary_switches": 28821,
+        "involuntary_switches": 19841
+      }
+    }
+  ]
+}

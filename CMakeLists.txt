@@ -53,6 +53,7 @@ find_package(Threads REQUIRED)
 add_subdirectory(core)
 add_subdirectory(hailo)
 add_subdirectory(tools)
+add_subdirectory(bench)
 
 message(STATUS "p5hrt ${PROJECT_VERSION} (${P5HRT_GIT_COMMIT})")
 message(STATUS "  build type : ${CMAKE_BUILD_TYPE}")

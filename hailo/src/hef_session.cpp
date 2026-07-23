@@ -1,0 +1,319 @@
+#include "p5hrt/hef_session.hpp"
+
+#include <hailo/hailort_common.hpp>
+
+#include <cstring>
+
+namespace p5hrt {
+
+namespace {
+
+std::string status_text(hailo_status status)
+{
+    return std::to_string(static_cast<int>(status));
+}
+
+EdgeInfo describe(const hailort::InferModel::InferStream &stream)
+{
+    EdgeInfo edge;
+    edge.name = stream.name();
+    edge.frame_size = stream.get_frame_size();
+    edge.is_nms = stream.is_nms();
+    if (!edge.is_nms) {
+        const hailo_3d_image_shape_t shape = stream.shape();
+        edge.height = shape.height;
+        edge.width = shape.width;
+        edge.features = shape.features;
+    }
+    const hailo_format_t format = stream.format();
+    edge.format_type = hailort::HailoRTCommon::get_format_type_str(format.type);
+    edge.format_order = hailort::HailoRTCommon::get_format_order_str(format.order);
+    return edge;
+}
+
+// xorshift64*. Barato, determinista y sin estado global: la misma semilla da
+// los mismos bytes de entrada en cualquier maquina y en cualquier ejecucion.
+uint64_t next_random(uint64_t &state)
+{
+    state ^= state >> 12;
+    state ^= state << 25;
+    state ^= state >> 27;
+    return state * 0x2545F4914F6CDD1DULL;
+}
+
+void fill_deterministic(uint8_t *data, size_t size, uint64_t seed)
+{
+    uint64_t state = seed != 0 ? seed : 0x9E3779B97F4A7C15ULL;
+    size_t offset = 0;
+    while (offset + sizeof(uint64_t) <= size) {
+        const uint64_t value = next_random(state);
+        std::memcpy(data + offset, &value, sizeof(value));
+        offset += sizeof(value);
+    }
+    while (offset < size) {
+        data[offset++] = static_cast<uint8_t>(next_random(state));
+    }
+}
+
+} // namespace
+
+HefSession::~HefSession()
+{
+    if (activated_ && configured_) {
+        configured_->deactivate();
+    }
+    // Deshacer los mapeos antes de que se liberen los buffers: HailoRT exige
+    // que la memoria mapeada siga viva hasta que se desmapea.
+    if (dma_mapped_ && vdevice_) {
+        for (PageBuffer &buffer : input_buffers_) {
+            vdevice_->dma_unmap(buffer.mapping(), buffer.mapping_size(),
+                                HAILO_DMA_BUFFER_DIRECTION_H2D);
+        }
+        for (PageBuffer &buffer : output_buffers_) {
+            vdevice_->dma_unmap(buffer.mapping(), buffer.mapping_size(),
+                                HAILO_DMA_BUFFER_DIRECTION_D2H);
+        }
+    }
+}
+
+std::unique_ptr<HefSession> HefSession::create(const SessionOptions &options, std::string &error)
+{
+    std::unique_ptr<HefSession> session(new HefSession());
+    session->slots_ = options.slots > 0 ? options.slots : 1;
+
+    hailo_vdevice_params_t params{};
+    if (hailo_init_vdevice_params(&params) != HAILO_SUCCESS) {
+        error = "hailo_init_vdevice_params fallo";
+        return nullptr;
+    }
+    params.scheduling_algorithm = options.use_scheduler ? HAILO_SCHEDULING_ALGORITHM_ROUND_ROBIN
+                                                        : HAILO_SCHEDULING_ALGORITHM_NONE;
+    params.group_id = HAILO_UNIQUE_VDEVICE_GROUP_ID;
+
+    hailo_device_id_t device_id{};
+    if (!options.device_id.empty()) {
+        if (options.device_id.size() >= sizeof(device_id.id)) {
+            error = "identificador de dispositivo demasiado largo: " + options.device_id;
+            return nullptr;
+        }
+        std::memcpy(device_id.id, options.device_id.c_str(), options.device_id.size() + 1);
+        params.device_ids = &device_id;
+        params.device_count = 1;
+    }
+
+    auto vdevice = hailort::VDevice::create(params);
+    if (!vdevice) {
+        error = "VDevice::create fallo con status " + status_text(vdevice.status()) +
+                ". Comprueba que ningun otro proceso tenga el Hailo.";
+        return nullptr;
+    }
+    session->vdevice_ = std::move(vdevice.release());
+
+    auto model = session->vdevice_->create_infer_model(options.hef_path);
+    if (!model) {
+        error = "create_infer_model fallo con status " + status_text(model.status()) + " para " +
+                options.hef_path;
+        return nullptr;
+    }
+    session->model_ = model.release();
+
+    if (options.batch_size > 0) {
+        session->model_->set_batch_size(options.batch_size);
+    }
+    if (options.measure_hw_latency) {
+        session->model_->set_hw_latency_measurement_flags(HAILO_LATENCY_MEASURE);
+    }
+
+    for (const hailort::InferModel::InferStream &stream : session->model_->inputs()) {
+        session->inputs_.push_back(describe(stream));
+    }
+    for (const hailort::InferModel::InferStream &stream : session->model_->outputs()) {
+        session->outputs_.push_back(describe(stream));
+    }
+
+    auto configured = session->model_->configure();
+    if (!configured) {
+        error = "InferModel::configure fallo con status " + status_text(configured.status()) +
+                ". Suele significar que el HEF no corresponde a la arquitectura del dispositivo.";
+        return nullptr;
+    }
+    session->configured_ =
+        std::make_unique<hailort::ConfiguredInferModel>(std::move(configured.release()));
+
+    // Un buffer por slot y por borde. Todo se reserva aqui; despues de este
+    // punto el camino de medicion no debe tocar el asignador.
+    const size_t input_count = session->inputs_.size();
+    const size_t output_count = session->outputs_.size();
+    try {
+        session->input_buffers_.reserve(session->slots_ * input_count);
+        session->output_buffers_.reserve(session->slots_ * output_count);
+        for (size_t slot = 0; slot < session->slots_; ++slot) {
+            for (const EdgeInfo &edge : session->inputs_) {
+                session->input_buffers_.emplace_back(edge.frame_size, options.aligned_buffers);
+            }
+            for (const EdgeInfo &edge : session->outputs_) {
+                session->output_buffers_.emplace_back(edge.frame_size, options.aligned_buffers);
+            }
+        }
+    } catch (const std::exception &exception) {
+        error = std::string("no se pudieron reservar los buffers: ") + exception.what();
+        return nullptr;
+    }
+
+    if (options.prefault) {
+        for (PageBuffer &buffer : session->input_buffers_) {
+            buffer.prefault();
+        }
+        for (PageBuffer &buffer : session->output_buffers_) {
+            buffer.prefault();
+        }
+    }
+
+    if (options.dma_map) {
+        for (PageBuffer &buffer : session->input_buffers_) {
+            const hailo_status status = session->vdevice_->dma_map(
+                buffer.mapping(), buffer.mapping_size(), HAILO_DMA_BUFFER_DIRECTION_H2D);
+            if (status != HAILO_SUCCESS) {
+                error = "dma_map de entrada fallo con status " + status_text(status);
+                return nullptr;
+            }
+        }
+        for (PageBuffer &buffer : session->output_buffers_) {
+            const hailo_status status = session->vdevice_->dma_map(
+                buffer.mapping(), buffer.mapping_size(), HAILO_DMA_BUFFER_DIRECTION_D2H);
+            if (status != HAILO_SUCCESS) {
+                error = "dma_map de salida fallo con status " + status_text(status);
+                return nullptr;
+            }
+        }
+        session->dma_mapped_ = true;
+    }
+
+    session->bindings_.reserve(session->slots_);
+    for (size_t slot = 0; slot < session->slots_; ++slot) {
+        auto bindings = session->configured_->create_bindings();
+        if (!bindings) {
+            error = "create_bindings fallo con status " + status_text(bindings.status());
+            return nullptr;
+        }
+        for (size_t edge = 0; edge < input_count; ++edge) {
+            const EdgeInfo &info = session->inputs_[edge];
+            PageBuffer &buffer = session->input_buffers_[slot * input_count + edge];
+            auto stream = bindings->input(info.name);
+            if (!stream) {
+                error = "bindings.input(" + info.name + ") fallo con status " +
+                        status_text(stream.status());
+                return nullptr;
+            }
+            const hailo_status status =
+                stream->set_buffer(hailort::MemoryView(buffer.data(), buffer.size()));
+            if (status != HAILO_SUCCESS) {
+                error = "set_buffer de entrada fallo con status " + status_text(status);
+                return nullptr;
+            }
+        }
+        for (size_t edge = 0; edge < output_count; ++edge) {
+            const EdgeInfo &info = session->outputs_[edge];
+            PageBuffer &buffer = session->output_buffers_[slot * output_count + edge];
+            auto stream = bindings->output(info.name);
+            if (!stream) {
+                error = "bindings.output(" + info.name + ") fallo con status " +
+                        status_text(stream.status());
+                return nullptr;
+            }
+            const hailo_status status =
+                stream->set_buffer(hailort::MemoryView(buffer.data(), buffer.size()));
+            if (status != HAILO_SUCCESS) {
+                error = "set_buffer de salida fallo con status " + status_text(status);
+                return nullptr;
+            }
+        }
+        session->bindings_.push_back(std::move(bindings.release()));
+    }
+
+    // Sin planificador hay que tomar el dispositivo explicitamente.
+    if (!options.use_scheduler) {
+        const hailo_status status = session->configured_->activate();
+        if (status != HAILO_SUCCESS) {
+            error = "ConfiguredInferModel::activate fallo con status " + status_text(status);
+            return nullptr;
+        }
+        session->activated_ = true;
+    }
+
+    session->batch_size_ = options.batch_size;
+    return session;
+}
+
+size_t HefSession::input_bytes_per_frame() const
+{
+    size_t total = 0;
+    for (const EdgeInfo &edge : inputs_) {
+        total += edge.frame_size;
+    }
+    return total;
+}
+
+size_t HefSession::output_bytes_per_frame() const
+{
+    size_t total = 0;
+    for (const EdgeInfo &edge : outputs_) {
+        total += edge.frame_size;
+    }
+    return total;
+}
+
+void HefSession::prepare_buffers(uint64_t seed)
+{
+    const size_t input_count = inputs_.size();
+    for (size_t slot = 0; slot < slots_; ++slot) {
+        for (size_t edge = 0; edge < input_count; ++edge) {
+            PageBuffer &buffer = input_buffers_[slot * input_count + edge];
+            // La misma semilla por borde en todos los slots: entradas identicas.
+            fill_deterministic(buffer.data(), buffer.size(), seed + edge);
+        }
+    }
+    // Las salidas a cero para que la huella no dependa de restos anteriores en
+    // la cola de un tensor NMS que no se rellena entero.
+    for (PageBuffer &buffer : output_buffers_) {
+        std::memset(buffer.data(), 0, buffer.size());
+    }
+}
+
+uint64_t HefSession::output_fingerprint(size_t slot) const
+{
+    constexpr uint64_t kOffsetBasis = 1469598103934665603ULL;
+    constexpr uint64_t kPrime = 1099511628211ULL;
+
+    uint64_t hash = kOffsetBasis;
+    const size_t output_count = outputs_.size();
+    for (size_t edge = 0; edge < output_count; ++edge) {
+        const PageBuffer &buffer = output_buffers_[slot * output_count + edge];
+        const uint8_t *bytes = buffer.data();
+        for (size_t offset = 0; offset < buffer.size(); ++offset) {
+            hash ^= bytes[offset];
+            hash *= kPrime;
+        }
+    }
+    return hash;
+}
+
+std::optional<double> HefSession::hw_latency_us()
+{
+    auto measurement = configured_->get_hw_latency_measurement();
+    if (!measurement) {
+        return std::nullopt;
+    }
+    return static_cast<double>(measurement->avg_hw_latency.count()) / 1000.0;
+}
+
+std::optional<size_t> HefSession::async_queue_size() const
+{
+    auto size = configured_->get_async_queue_size();
+    if (!size) {
+        return std::nullopt;
+    }
+    return size.value();
+}
+
+} // namespace p5hrt

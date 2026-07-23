@@ -81,14 +81,13 @@ los tres afectan a mediciones futuras:
 | Condición | Estado |
 |---|---|
 | El Hailo es identificado consistentemente | Cumplido |
-| Un modelo oficial ejecuta correctamente | **Pendiente** — es el paso 3 del orden de implementación (`p5hrt-direct`) |
-| La Pi soporta una hora de carga sin throttling grave | **Pendiente** — necesita `p5hrt-direct` para generar la carga |
+| Un modelo oficial ejecuta correctamente | Cumplido — `p5hrt-direct` sobre tres HEF oficiales, validado contra `hailortcli run` |
+| La Pi soporta una hora de carga sin throttling grave | **Pendiente** — `p5hrt-direct --duration 3600` |
 | El informe completo se regenera con un solo comando | Cumplido (`./scripts/freeze-platform.sh`) |
 | Las versiones del entorno están guardadas en el repositorio | Cumplido (`docs/platform/`) |
 
-Las dos condiciones pendientes dependen de poder ejecutar un HEF desde C++, que
-es el siguiente paso del orden de implementación. Se cerrarán al principio del
-MVP 0.
+Queda una sola condición: la prueba sostenida de una hora. Los resultados de
+las mediciones están en `docs/mvp-0.md`.
 
 ## Modelos disponibles
 

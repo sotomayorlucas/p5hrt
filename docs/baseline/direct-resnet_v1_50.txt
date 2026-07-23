@@ -1,0 +1,57 @@
+p5hrt-direct 0.1.0 (e8918db-dirty)  2026-07-23T15:31:56Z
+
+MODELO
+------
+  hef                      /usr/share/hailo-models/resnet_v1_50_h8l.hef
+  entrada                  224x224x3 UINT8 NHWC  150528 B  resnet_v1_50/input_layer1
+  salida                   1x1x1000 UINT8 NC  1000 B  resnet_v1_50/softmax1
+  bytes por fotograma      entrada 150528, salida 1000
+  cola asincrona           8
+
+CONFIGURACION
+-------------
+  buffers                  alineados a pagina, dma_map, pre-tocados
+  planificador             desactivado
+  fotogramas por fase      300
+  calentamiento            150 fotogramas
+  afinidad                 nucleo 3
+  batch                    por defecto del modelo
+
+RESULTADOS
+----------
+  modo   vuelo  fotog.      fps       p50       p90       p95       p99       max        hw
+  ----- ------ ------- --------  --------  --------  --------  --------  --------  --------
+  sync       1     300     47.7   20970.3   21129.3   21269.8   23953.1   26746.7   15358.1
+  async      1     300     47.6   20958.0   21041.9   21149.2   22708.9   24940.3   15357.6
+  async      2     300     47.7   41934.3   42034.4   42135.6   44992.6   47523.8   15357.4
+  async      4     300     47.7   83890.6   84025.1   84667.2   86758.9   88595.0   15357.3
+
+  Latencias en microsegundos. En asincrono la latencia incluye la espera en cola,
+  que es lo que ve la aplicacion; hw es el tiempo dentro del Hailo.
+
+RECURSOS POR FASE
+-----------------
+  modo   vuelo    heap D   maxrss D   fallos m.   fallos M.   ctx vol/inv
+  ----- ------ --------- ---------- ----------- ----------- -------------
+  sync       1         0         0 kB           0           0    1505/139   
+  async      1      2448         0 kB           0           0    1497/144   
+  async      2         0         0 kB           0           0    1502/159   
+  async      4         0         0 kB           0           0    1489/226   
+
+  heap D es la variacion de mallinfo2 durante la fase de medicion. Distinto de
+  cero significa que se asigna memoria despues del calentamiento.
+
+ENTORNO
+-------
+  temperatura antes        cpu-thermal 60.0 C
+  temperatura despues      cpu-thermal 59.0 C
+  frecuencia antes         2400 2400 2400 2400 MHz
+  frecuencia despues       2400 2400 2400 2400 MHz
+  governor                 ondemand
+  throttling durante       no
+
+COMPROBACIONES
+--------------
+  [  ok ] huella de salida identica en todas las fases: ab87264bf011d83e
+  [  ok ] los slots de un mismo pase coinciden entre si
+  [AVISO] 8.16 bytes de heap por fotograma en el peor caso

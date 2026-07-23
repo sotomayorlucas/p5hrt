@@ -12,8 +12,11 @@ cada etapa tiene un criterio de salida medible.
 
 ## Estado
 
-**Etapa 0 — preparación y congelamiento del objetivo.** Existe `p5hrt-probe`.
-La foto de la plataforma congelada está en `docs/platform/`.
+**MVP 0 — laboratorio de rendimiento.** Existen `p5hrt-probe` y `p5hrt-direct`.
+Falta `p5hrt-bench`.
+
+- Plataforma congelada: `docs/platform/` — ver `docs/etapa-0.md`.
+- Línea base de ejecución directa: `docs/baseline/` — ver `docs/mvp-0.md`.
 
 ## Compilar
 
@@ -39,6 +42,21 @@ modelos disponibles, con salida legible y salida JSON.
 
 El informe termina con las comprobaciones del criterio de salida de la Etapa 0.
 El código de salida es 1 si alguna es de severidad error.
+
+## p5hrt-direct
+
+Ejecuta un HEF por HailoRT sin capas intermedias y mide latencias, throughput,
+latencia de hardware, asignaciones y térmica. Es la referencia contra la que se
+comparará el daemon.
+
+```sh
+./build/bench/direct/p5hrt-direct --hef /usr/share/hailo-models/yolov6n_h8l.hef \
+    --frames 1200 --in-flight 1,2,3,4,5,6,8 --hw-latency --affinity 3
+./scripts/baseline-direct.sh              # regenera docs/baseline/
+```
+
+Trae los experimentos obligatorios de MVP 0 como banderas: `--unaligned`,
+`--no-dma-map`, `--no-prefault`, `--affinity`, `--scheduler`, `--duration`.
 
 ## Estructura
 
