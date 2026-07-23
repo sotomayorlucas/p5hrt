@@ -1,6 +1,7 @@
 add_library(p5hrt_stream STATIC
     src/sample_history.cpp
-    src/window.cpp)
+    src/window.cpp
+    src/telemetry.cpp)
 
 target_include_directories(p5hrt_stream PUBLIC include)
 target_link_libraries(p5hrt_stream PUBLIC p5hrt::core)
