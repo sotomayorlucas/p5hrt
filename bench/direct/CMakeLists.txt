@@ -3,7 +3,7 @@ add_executable(p5hrt-direct
     harness.cpp
     render.cpp)
 
-target_link_libraries(p5hrt-direct PRIVATE p5hrt::core p5hrt::hailo)
+target_link_libraries(p5hrt-direct PRIVATE p5hrt::core p5hrt::hailo p5hrt::bench)
 
 target_compile_definitions(p5hrt-direct PRIVATE
     P5HRT_VERSION="${PROJECT_VERSION}"

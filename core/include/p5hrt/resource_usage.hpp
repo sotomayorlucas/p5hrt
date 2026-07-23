@@ -16,6 +16,11 @@ struct ResourceUsage {
     int64_t major_faults = 0;
     int64_t voluntary_switches = 0;
     int64_t involuntary_switches = 0;
+    // Tiempo de CPU consumido por el proceso. Dividido entre los fotogramas da
+    // el coste real de host por inferencia, que es la cifra que decide si el
+    // preprocesamiento empieza a limitar a la NPU.
+    int64_t user_us = 0;
+    int64_t system_us = 0;
 };
 
 ResourceUsage sample_resource_usage();

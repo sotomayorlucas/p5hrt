@@ -19,6 +19,8 @@ ResourceUsage sample_resource_usage()
         usage.major_faults = counters.ru_majflt;
         usage.voluntary_switches = counters.ru_nvcsw;
         usage.involuntary_switches = counters.ru_nivcsw;
+        usage.user_us = counters.ru_utime.tv_sec * 1000000 + counters.ru_utime.tv_usec;
+        usage.system_us = counters.ru_stime.tv_sec * 1000000 + counters.ru_stime.tv_usec;
     }
     return usage;
 }
@@ -32,6 +34,8 @@ ResourceUsage operator-(const ResourceUsage &after, const ResourceUsage &before)
     difference.major_faults = after.major_faults - before.major_faults;
     difference.voluntary_switches = after.voluntary_switches - before.voluntary_switches;
     difference.involuntary_switches = after.involuntary_switches - before.involuntary_switches;
+    difference.user_us = after.user_us - before.user_us;
+    difference.system_us = after.system_us - before.system_us;
     return difference;
 }
 

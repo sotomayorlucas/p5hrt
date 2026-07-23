@@ -82,6 +82,11 @@ public:
     // contra la del daemon en MVP 1.
     uint64_t output_fingerprint(size_t slot) const;
 
+    // Acceso directo al buffer de entrada de un slot, para que quien mida pueda
+    // simular preprocesamiento escribiendo sobre el tensor real.
+    uint8_t *input_data(size_t slot, size_t edge);
+    size_t input_size(size_t edge) const;
+
     std::optional<double> hw_latency_us();
     std::optional<size_t> async_queue_size() const;
 

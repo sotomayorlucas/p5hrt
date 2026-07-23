@@ -153,9 +153,8 @@ void JsonWriter::member_u64(std::string_view key, uint64_t value)
     out_ << value;
 }
 
-void JsonWriter::member_f64(std::string_view key, double value)
+void JsonWriter::write_double(double value)
 {
-    prefix(key);
     if (!std::isfinite(value)) {
         // JSON no admite NaN ni infinito; null es preferible a un documento invalido.
         out_ << "null";
@@ -164,6 +163,12 @@ void JsonWriter::member_f64(std::string_view key, double value)
     char buffer[32];
     std::snprintf(buffer, sizeof(buffer), "%.6g", value);
     out_ << buffer;
+}
+
+void JsonWriter::member_f64(std::string_view key, double value)
+{
+    prefix(key);
+    write_double(value);
 }
 
 void JsonWriter::element(std::string_view value)

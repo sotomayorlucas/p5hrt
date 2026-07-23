@@ -298,6 +298,16 @@ uint64_t HefSession::output_fingerprint(size_t slot) const
     return hash;
 }
 
+uint8_t *HefSession::input_data(size_t slot, size_t edge)
+{
+    return input_buffers_[slot * inputs_.size() + edge].data();
+}
+
+size_t HefSession::input_size(size_t edge) const
+{
+    return inputs_[edge].frame_size;
+}
+
 std::optional<double> HefSession::hw_latency_us()
 {
     auto measurement = configured_->get_hw_latency_measurement();

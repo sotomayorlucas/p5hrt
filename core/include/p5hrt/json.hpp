@@ -75,6 +75,13 @@ public:
         write_integral(static_cast<int64_t>(value), std::is_signed_v<T>, static_cast<uint64_t>(value));
     }
 
+    template <std::floating_point T>
+    void element(T value)
+    {
+        prefix({});
+        write_double(static_cast<double>(value));
+    }
+
     // Termina el documento con un salto de linea.
     void finish();
 
@@ -88,6 +95,7 @@ private:
     void newline_indent();
     void write_escaped(std::string_view text);
     void write_integral(int64_t signed_value, bool is_signed, uint64_t unsigned_value);
+    void write_double(double value);
 
     void member_i64(std::string_view key, int64_t value);
     void member_u64(std::string_view key, uint64_t value);

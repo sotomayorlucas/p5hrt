@@ -1,5 +1,6 @@
 #pragma once
 
+#include "p5hrt/bench/context.hpp"
 #include "p5hrt/hef_session.hpp"
 #include "p5hrt/hostinfo.hpp"
 #include "p5hrt/resource_usage.hpp"
@@ -58,21 +59,9 @@ struct PhaseResult {
     std::optional<std::string> error;
 };
 
-struct HostSnapshot {
-    std::vector<ThermalZone> thermal;
-    ThrottleInfo throttle;
-    std::vector<int64_t> cpu_khz;
-    std::string governor;
-};
-
-struct ModelSummary {
-    std::string hef_path;
-    std::vector<EdgeInfo> inputs;
-    std::vector<EdgeInfo> outputs;
-    size_t input_bytes_per_frame = 0;
-    size_t output_bytes_per_frame = 0;
-    std::optional<size_t> async_queue_size;
-};
+// Compartidos con p5hrt-bench; viven en la biblioteca de banco.
+using bench::HostSnapshot;
+using bench::ModelSummary;
 
 struct RunReport {
     int schema_version = 1;
