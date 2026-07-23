@@ -1,10 +1,11 @@
 # MVP 1 — Runtime de un modelo y un cliente
 
-Estado: terminado salvo la prueba sostenida de una hora a través del daemon.
+Estado: **completo.**
 
 Se verifica con `./scripts/mvp1-verify.sh`, que arranca el daemon, compara la
 huella de salida contra la ejecución directa, mide la sobrecarga, mata un
 cliente a lo bruto y comprueba que el daemon sobrevive y atiende al siguiente.
+La prueba sostenida de una hora se lanza con `./scripts/soak-daemon.sh`.
 
 ## Arquitectura
 
@@ -120,7 +121,7 @@ pendiente.
 | El benchmark compara directa y daemon automáticamente | Cumplido (`mvp1-verify.sh`) |
 | Sin asignaciones después del warm-up | Cumplido (RSS plano) |
 | El cliente puede morir sin derribar el daemon | Cumplido |
-| El daemon supera una prueba sostenida de una hora | **Pendiente** |
+| El daemon supera una prueba sostenida de una hora | Cumplido |
 | Los errores contienen información accionable | Cumplido |
 
 ## Sin asignaciones después del warm-up
@@ -142,8 +143,46 @@ por sesión, no acumulados del daemon. `p5hrtctl metrics` sobre una conexión
 nueva, sin sesión activa, informa ceros. Persistir agregados entre clientes es
 trabajo de la observabilidad de MVP 3.
 
-## Lo que queda
+## Prueba sostenida de una hora
 
-La prueba sostenida de una hora a través del daemon. Ocupa el Hailo en
-exclusiva, así que se hará como el soak de MVP 0: una vez, con el resultado
-versionado en `docs/baseline/`.
+`yolov6n_h8l`, profundidad 4, a través del daemon. Informe completo en
+`docs/baseline/soak-daemon-1h.txt` y la serie de RSS en el `.rss.tsv` de al
+lado.
+
+| | |
+|---|---|
+| Fotogramas | 1 276 902 en 3600 s, **0 fallidos** |
+| Throughput sostenido | **354.7 fps** |
+| p50 / p90 / p95 | 10.86 / 10.88 / 10.92 ms |
+| p99 / máximo | 12.42 / 41.32 ms |
+| Latencia de daemon (encolado → fin) | p50 10.85 ms, p99 11.89 ms |
+| Huella de salida | `9374abf2074e1e83`, **estable en 1.27 M tramas** |
+| RSS del daemon | 55924 kB en las 60 muestras, **crecimiento 0** |
+| Temperatura máxima | 67.0 °C, sin throttling |
+
+Tres cosas que este soak demuestra y ninguna tanda corta puede:
+
+1. **A saturación el daemon iguala exactamente la ejecución directa, sostenido
+   una hora.** 354.7 fps es el mismo techo que da `p5hrt-direct` (354.7 en el
+   experimento PCIe). El salto de IPC no cuesta throughput cuando el pipeline
+   está lleno; solo cuesta la profundidad de cola que lo llena.
+
+2. **La huella no se movió en 1.27 millones de tramas.** Con la misma entrada en
+   cada trama, la salida fue idéntica byte a byte de principio a fin. El camino
+   de memoria compartida, los anillos SPSC y el reparto por slots no corrompen
+   nada bajo carga prolongada.
+
+3. **El RSS del daemon fue el mismo valor exacto en las 60 muestras**: 55924 kB,
+   sin una sola página que entrara o saliera en toda la hora. No es "creció
+   poco": es que no se movió. Cero asignación después del calentamiento,
+   confirmado a nivel del sistema operativo y no solo del heap.
+
+La distribución es muy estrecha —el p95 está a 60 µs del p50— y toda la cola
+vive más allá del p95. El máximo real de una hora es 41.3 ms, frente a los
+32.2 ms del soak directo de MVP 0: el ida y vuelta por IPC alarga el peor caso
+de uno-en-un-millón, pero el p99 (12.4 ms) es prácticamente igual al directo.
+
+Con esto **MVP 1 está cerrado**: hay un runtime mínimo utilizable, con un
+cliente externo ejecutando inferencias por el daemon sin copiar tensores, con
+el mismo resultado y el mismo techo que HailoRT directo, y estable durante una
+hora.

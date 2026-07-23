@@ -1,0 +1,28 @@
+p5hrt soak del daemon - aa7135e
+inicio 2026-07-23T20:32:23Z   fin 2026-07-23T21:33:23Z
+duracion solicitada 3600 s, in-flight 4
+
+=== informe del cliente ===
+p5hrt-bench-client 0.1.0 (a15a4e1-dirty)
+
+modelo             
+en vuelo           4
+fotogramas         1276902 (0 fallidos)
+throughput         354.7 fps
+latencia e2e (us)  p50 10862.0  p90 10880.2  p95 10917.0  p99 12418.9  max 41315.8
+latencia daemon    p50 10845.6  p99 11886.8  (encolado -> fin)
+huella de salida   9374abf2074e1e83  (estable en todas las tramas)
+
+Compara la huella con la de p5hrt-direct sobre el mismo modelo y semilla:
+deben coincidir byte a byte.
+
+=== RSS del daemon (de /proc, sin tocar el socket) ===
+muestras=60  primera=55924 kB  min=55924 kB  max=55924 kB  ultima=55924 kB  crecimiento=0 kB
+temperatura maxima durante el soak: 67.0 C
+
+=== log del daemon ===
+p5hrtd: escuchando en /tmp/p5hrtd-soak-R7q2.sock, modelo /usr/share/hailo-models/yolov6n_h8l.hef
+p5hrtd: sesion abierta para el cliente 1 con 5 slots y 4 en vuelo
+p5hrtd: el cliente pidio cerrar
+p5hrtd: cerrando la sesion del cliente 1
+p5hrtd: parada solicitada
