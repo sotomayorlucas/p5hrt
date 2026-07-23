@@ -1,4 +1,4 @@
-p5hrt-direct 0.1.0 (e8918db-dirty)  2026-07-23T15:29:43Z
+p5hrt-direct 0.1.0 (e8918db-dirty)  2026-07-23T15:39:15Z
 
 MODELO
 ------
@@ -21,14 +21,14 @@ RESULTADOS
 ----------
   modo   vuelo  fotog.      fps       p50       p90       p95       p99       max        hw
   ----- ------ ------- --------  --------  --------  --------  --------  --------  --------
-  sync       1    1200    114.8    8646.0    9228.9    9623.1   11316.2   15844.7    6980.2
-  async      1    1200    116.1    8412.1    9069.9    9361.4   10510.1   13889.6    6980.2
-  async      2    1200    233.3    8297.5    9221.5    9603.5   11711.0   12959.1    6986.3
-  async      3    1200    343.3    8432.9    9542.9    9822.6   11445.0   16391.7    7021.5
-  async      4    1200    352.8   11241.2   11466.1   11977.8   13095.7   19967.2    7081.1
-  async      5    1200    354.6   14049.4   14185.6   14510.3   15145.8   23779.1    7121.6
-  async      6    1200    355.1   16858.5   17060.9   17523.2   18878.4   22307.5    7150.5
-  async      8    1200    354.8   22486.8   22658.1   23212.2   24375.8   30218.6    7172.2
+  sync       1    1200    112.2    8788.9    9216.2    9626.6   11594.5   14979.3    6980.2
+  async      1    1200    112.1    8766.2    9305.9    9652.2   11619.2   15023.8    6980.1
+  async      2    1200    226.5    8603.4    9338.7    9671.5   11892.3   16663.2    6985.2
+  async      3    1200    337.4    8554.5    9716.4   10295.0   11846.9   16078.9    7001.8
+  async      4    1200    352.1   11241.0   11762.6   12291.3   13356.1   20316.3    7064.4
+  async      5    1200    354.0   14051.1   14410.4   15112.7   17024.7   24623.1    7107.4
+  async      6    1200    354.6   16860.4   17146.4   17726.6   18996.0   27182.9    7138.4
+  async      8    1200    355.0   22486.4   22778.5   23540.5   24822.5   30949.8    7161.6
 
   Latencias en microsegundos. En asincrono la latencia incluye la espera en cola,
   que es lo que ve la aplicacion; hw es el tiempo dentro del Hailo.
@@ -37,24 +37,24 @@ RECURSOS POR FASE
 -----------------
   modo   vuelo    heap D   maxrss D   fallos m.   fallos M.   ctx vol/inv
   ----- ------ --------- ---------- ----------- ----------- -------------
-  sync       1       -16         0 kB           2           0   31275/22168 
-  async      1     -1408         0 kB           2           0   31698/22438 
-  async      2        16         0 kB           2           0   31438/22115 
-  async      3         0         0 kB           2           0   30582/20697 
-  async      4         0         0 kB           2           0   28153/19488 
-  async      5        16         0 kB           2           0   28248/19589 
-  async      6       -16       128 kB           2           0   27359/18998 
-  async      8        16         0 kB           2           0   28956/19968 
+  sync       1      1104         0 kB           2           0   31127/22800 
+  async      1       -32         0 kB           2           0   30931/22508 
+  async      2     -1104         0 kB           2           0   30144/22016 
+  async      3         0         0 kB           2           0   28231/19861 
+  async      4        16         0 kB           3           0   25720/18154 
+  async      5        16         0 kB           2           0   25390/17915 
+  async      6       -48       128 kB           2           0   25763/18165 
+  async      8         0         0 kB           2           0   25962/18182 
 
   heap D es la variacion de mallinfo2 durante la fase de medicion. Distinto de
   cero significa que se asigna memoria despues del calentamiento.
 
 ENTORNO
 -------
-  temperatura antes        cpu-thermal 56.8 C
+  temperatura antes        cpu-thermal 59.0 C
   temperatura despues      cpu-thermal 57.9 C
   frecuencia antes         2400 2400 2400 2400 MHz
-  frecuencia despues       2400 2400 2400 2400 MHz
+  frecuencia despues       1600 1600 1600 1600 MHz
   governor                 ondemand
   throttling durante       no
 
@@ -62,4 +62,4 @@ COMPROBACIONES
 --------------
   [  ok ] huella de salida identica en todas las fases: 9374abf2074e1e83
   [  ok ] los slots de un mismo pase coinciden entre si
-  [  ok ] 0.01 bytes de heap por fotograma en el peor caso
+  [  ok ] 0.92 bytes de heap por fotograma en el peor caso

@@ -41,11 +41,12 @@ for run in "${runs[@]}"; do
     fi
 
     echo "== ${name} (${frames} fotogramas, profundidades ${depths})"
-    common=(--hef "${hef_path}" --frames "${frames}" --warmup 150
-            --in-flight "${depths}" --hw-latency --affinity 3)
-
-    "${direct}" "${common[@]}" --output "${out_dir}/direct-${name}.txt" || failed=1
-    "${direct}" "${common[@]}" --json --output "${out_dir}/direct-${name}.json" || failed=1
+    # Una sola ejecucion emite los dos formatos: si se lanzara dos veces, el
+    # .txt y el .json de la linea base describirian mediciones distintas.
+    "${direct}" --hef "${hef_path}" --frames "${frames}" --warmup 150 \
+        --in-flight "${depths}" --hw-latency --affinity 3 \
+        --output "${out_dir}/direct-${name}.txt" \
+        --json-output "${out_dir}/direct-${name}.json" || failed=1
     grep -E "^  (sync|async)" "${out_dir}/direct-${name}.txt" || true
 done
 

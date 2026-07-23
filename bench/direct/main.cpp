@@ -25,6 +25,9 @@ Carga
                         a cada fase por separado.
   --warmup N            Fotogramas de calentamiento por fase (50).
   --in-flight LISTA     Profundidades asincronas separadas por comas (1,2,4,8,16).
+  --max-samples N       Latencias guardadas por fase (1000000). Por encima de
+                        esa cifra los percentiles solo describen el principio
+                        de la tanda, y el informe lo avisa.
   --sync-only           Solo la fase sincrona.
   --async-only          Solo las fases asincronas.
 
@@ -37,8 +40,11 @@ Experimentos de MVP 0
   --affinity CPU        Fija el hilo que lanza a un nucleo.
 
 Salida
-  --json                Salida JSON.
-  --output RUTA         Escribe en RUTA en lugar de la salida estandar.
+  --json                La salida estandar es JSON en lugar de texto.
+  --output RUTA         Escribe esa salida en RUTA.
+  --json-output RUTA    Escribe ademas el JSON en RUTA. Permite guardar los dos
+                        formatos de una misma ejecucion, que es lo que hace
+                        falta para una linea base coherente.
   -h, --help            Esta ayuda.
 
 Codigo de salida: 0 si todas las fases terminaron bien, 1 si alguna fallo,
@@ -80,6 +86,7 @@ int main(int argc, char **argv)
 {
     p5hrt::direct::RunOptions options;
     std::string output_path;
+    std::string json_output_path;
     bool json = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -131,9 +138,15 @@ int main(int argc, char **argv)
                 return 2;
             }
             output_path = value;
+        } else if (argument == "--json-output") {
+            if (!next(value)) {
+                std::cerr << "p5hrt-direct: --json-output necesita una ruta\n";
+                return 2;
+            }
+            json_output_path = value;
         } else if (argument == "--frames" || argument == "--warmup" || argument == "--batch" ||
                    argument == "--affinity" || argument == "--duration" ||
-                   argument == "--in-flight") {
+                   argument == "--in-flight" || argument == "--max-samples") {
             if (!next(value)) {
                 std::cerr << "p5hrt-direct: " << argument << " necesita un valor\n";
                 return 2;
@@ -166,6 +179,12 @@ int main(int argc, char **argv)
                 options.warmup_frames = number;
             } else if (argument == "--batch") {
                 options.batch_size = static_cast<uint16_t>(number);
+            } else if (argument == "--max-samples") {
+                if (number == 0) {
+                    std::cerr << "p5hrt-direct: --max-samples debe ser mayor que cero\n";
+                    return 2;
+                }
+                options.max_samples = number;
             } else {
                 options.affinity_cpu = static_cast<int>(number);
             }
@@ -207,6 +226,15 @@ int main(int argc, char **argv)
         p5hrt::direct::render_json(report, out);
     } else {
         p5hrt::direct::render_text(report, out);
+    }
+
+    if (!json_output_path.empty()) {
+        std::ofstream json_file(json_output_path, std::ios::trunc);
+        if (!json_file) {
+            std::cerr << "p5hrt-direct: no se pudo escribir en " << json_output_path << "\n";
+            return 2;
+        }
+        p5hrt::direct::render_json(report, json_file);
     }
 
     return report.has_errors() ? 1 : 0;

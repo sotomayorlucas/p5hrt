@@ -131,6 +131,35 @@ base.
 Los hilos de callback de HailoRT no se fijan; solo el hilo que lanza. Fijar
 también los de HailoRT queda para Beta 2, si el profiler lo justifica.
 
+## Governor: `ondemand` frente a `performance`
+
+Comparación pareada, misma configuración exacta en ambos casos
+(`yolov6n_h8l`, profundidad 3, 1200 fotogramas, afinidad al núcleo 3), tres
+ejecuciones de cada:
+
+| governor | fps (media) | p50 (ms) | p95 (ms) | p99 (ms) | dispersión de fps |
+|---|---|---|---|---|---|
+| `ondemand` | 340.0 | 8.538 | 10.00 | 11.66 | 0.9 % |
+| `performance` | 343.8 | 8.436 | 9.77 | 10.91 | 0.4 % |
+
+`performance` gana en **todas** las métricas, siempre en la misma dirección:
++1.1 % de throughput, −1.2 % de p50, −2.3 % de p95 y **−6.4 % de p99**. Y
+reduce a la mitad la dispersión entre ejecuciones.
+
+La ganancia media es pequeña porque manda la NPU, pero **elimina una fuente de
+varianza gratis**, que es exactamente lo que estorbaba para usar el p99 como
+criterio de regresión.
+
+Sobre un modelo multicontexto (`resnet_v1_50_h8l`, profundidad 1) no cambia
+nada: 47.7 fps y 15.36 ms de latencia de hardware con los dos gobernadores. Lo
+esperable cuando el dispositivo es el cuello de botella con holgura.
+
+**Decisión:** la línea base de `docs/baseline/` sigue tomada con `ondemand`,
+que es el estado congelado del sistema. `performance` queda recomendado para
+las tandas de medición de `p5hrt-bench`, que deberá fijarlo y restaurarlo por
+sí mismo en lugar de exigir que el sistema esté configurado de una manera
+concreta. El sistema quedó restaurado a `ondemand` después del experimento.
+
 ## Reproducibilidad
 
 Cinco ejecuciones consecutivas de `yolov6n_h8l` a profundidad 3, 800
@@ -173,11 +202,10 @@ mayores son cero siempre.
 | Distinguir tiempo de host, cola e inferencia | Cumplido |
 | Sin fugas de memoria en una prueba de una hora | **Pendiente** — `--duration 3600` |
 
-También siguen pendientes dos experimentos obligatorios:
-
-- **governor `ondemand` frente a `performance`.** Requiere cambiar el estado
-  del sistema, así que no se ha hecho todavía.
-- **PCIe Gen 2 frente a Gen 3.** Requiere reiniciar con otro `config.txt`.
+Queda un experimento obligatorio: **PCIe Gen 2 frente a Gen 3**, que requiere
+reiniciar con otro `config.txt`. Vale la pena hacerlo aunque el enlace no
+parezca limitar: con 1.2 MB de entrada por fotograma a 355 fps son 436 MB/s,
+que ya es una fracción apreciable de lo que da un carril Gen 3.
 
 ## Observaciones para más adelante
 

@@ -1,4 +1,4 @@
-p5hrt-direct 0.1.0 (e8918db-dirty)  2026-07-23T15:31:56Z
+p5hrt-direct 0.1.0 (e8918db-dirty)  2026-07-23T15:40:23Z
 
 MODELO
 ------
@@ -21,10 +21,10 @@ RESULTADOS
 ----------
   modo   vuelo  fotog.      fps       p50       p90       p95       p99       max        hw
   ----- ------ ------- --------  --------  --------  --------  --------  --------  --------
-  sync       1     300     47.7   20970.3   21129.3   21269.8   23953.1   26746.7   15358.1
-  async      1     300     47.6   20958.0   21041.9   21149.2   22708.9   24940.3   15357.6
-  async      2     300     47.7   41934.3   42034.4   42135.6   44992.6   47523.8   15357.4
-  async      4     300     47.7   83890.6   84025.1   84667.2   86758.9   88595.0   15357.3
+  sync       1     300     47.7   20973.4   21120.8   21265.5   23467.9   24955.0   15358.4
+  async      1     300     47.7   20956.0   21067.3   21289.0   23634.5   24903.7   15357.7
+  async      2     300     47.7   41934.6   42034.6   42288.7   44628.0   45900.0   15357.5
+  async      4     300     47.7   83886.2   83978.3   84022.3   86223.5   88835.4   15357.3
 
   Latencias en microsegundos. En asincrono la latencia incluye la espera en cola,
   que es lo que ve la aplicacion; hw es el tiempo dentro del Hailo.
@@ -33,20 +33,20 @@ RECURSOS POR FASE
 -----------------
   modo   vuelo    heap D   maxrss D   fallos m.   fallos M.   ctx vol/inv
   ----- ------ --------- ---------- ----------- ----------- -------------
-  sync       1         0         0 kB           0           0    1505/139   
-  async      1      2448         0 kB           0           0    1497/144   
-  async      2         0         0 kB           0           0    1502/159   
-  async      4         0         0 kB           0           0    1489/226   
+  sync       1     -2448         0 kB           0           0    1500/212   
+  async      1         0         0 kB           0           0    1504/208   
+  async      2         0         0 kB           0           0    1500/242   
+  async      4       -16         0 kB           0           0    1492/158   
 
   heap D es la variacion de mallinfo2 durante la fase de medicion. Distinto de
   cero significa que se asigna memoria despues del calentamiento.
 
 ENTORNO
 -------
-  temperatura antes        cpu-thermal 60.0 C
-  temperatura despues      cpu-thermal 59.0 C
+  temperatura antes        cpu-thermal 59.0 C
+  temperatura despues      cpu-thermal 58.4 C
   frecuencia antes         2400 2400 2400 2400 MHz
-  frecuencia despues       2400 2400 2400 2400 MHz
+  frecuencia despues       1800 1800 1800 1800 MHz
   governor                 ondemand
   throttling durante       no
 
@@ -54,4 +54,4 @@ COMPROBACIONES
 --------------
   [  ok ] huella de salida identica en todas las fases: ab87264bf011d83e
   [  ok ] los slots de un mismo pase coinciden entre si
-  [AVISO] 8.16 bytes de heap por fotograma en el peor caso
+  [  ok ] 0.00 bytes de heap por fotograma en el peor caso
