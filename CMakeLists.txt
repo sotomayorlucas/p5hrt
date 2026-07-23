@@ -26,8 +26,18 @@ endif()
 add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 
 option(P5HRT_WERROR "Tratar los avisos como errores" OFF)
+option(P5HRT_BUILD_TESTS "Compilar las pruebas" ON)
 if(P5HRT_WERROR)
     add_compile_options(-Werror)
+endif()
+
+# Un anillo sin cerrojos escrito a mano no se valida ejecutandolo y viendo que
+# no falla: se valida con un sanitizer que entienda el modelo de memoria.
+set(P5HRT_SANITIZE "" CACHE STRING "Sanitizer: thread, address o undefined")
+if(P5HRT_SANITIZE)
+    add_compile_options(-fsanitize=${P5HRT_SANITIZE} -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=${P5HRT_SANITIZE})
+    message(STATUS "  sanitizer  : ${P5HRT_SANITIZE}")
 endif()
 
 # --- Metadatos de compilacion, inyectados en p5hrt-probe -------------------
@@ -50,7 +60,12 @@ set(P5HRT_HAILORT_VERSION "4.23.0" CACHE STRING "Version de HailoRT contra la qu
 find_package(HailoRT ${P5HRT_HAILORT_VERSION} REQUIRED)
 find_package(Threads REQUIRED)
 
+if(P5HRT_BUILD_TESTS)
+    enable_testing()
+endif()
+
 add_subdirectory(core)
+add_subdirectory(ipc)
 add_subdirectory(hailo)
 add_subdirectory(tools)
 add_subdirectory(bench)
