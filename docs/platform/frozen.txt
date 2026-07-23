@@ -1,4 +1,4 @@
-p5hrt-probe 0.1.0 (unknown)  2026-07-23T15:08:54Z
+p5hrt-probe 0.1.0 (48eb297)  2026-07-23T15:11:45Z
 
 PLATAFORMA
 ----------
@@ -6,7 +6,7 @@ PLATAFORMA
   sistema                  Debian GNU/Linux 13 (trixie)
   kernel                   6.12.62+rpt-rpi-v8 aarch64
   hostname                 lukaze
-  uptime                   0 h 40 min
+  uptime                   0 h 43 min
 
 CPU
 ---
@@ -18,18 +18,18 @@ CPU
     cpu1                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
     cpu2                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
     cpu3                   ondemand  2400 MHz  (1500 MHz .. 2400 MHz)
-  carga                    1.84 1.45 1.53
+  carga                    3.10 1.86 1.65
 
 MEMORIA
 -------
   total                    15.62 GiB (16383724 kB)
-  disponible               13.23 GiB (13870264 kB)
+  disponible               12.93 GiB (13557044 kB)
   swap                     2.00 GiB (2097148 kB)
   RLIMIT_MEMLOCK           8192 kB
 
 TERMICA
 -------
-  cpu-thermal              60.0 C
+  cpu-thermal              61.7 C
   get_throttled            0x0
     ahora                  no
     desde el arranque      no
@@ -60,7 +60,7 @@ HAILO
     boot source            pcie
     lcs                    3
     soc id                 3fe8e5ce867597233b1b066adca7155737863b5f6f03c9e7f19a6c010a842626
-    temperatura            ts0 45.8 C / ts1 45.7 C
+    temperatura            ts0 45.7 C / ts1 45.7 C
 
 MODELOS HEF
 -----------
