@@ -66,6 +66,7 @@ endif()
 
 add_subdirectory(core)
 add_subdirectory(ipc)
+add_subdirectory(stream)
 add_subdirectory(hailo)
 add_subdirectory(tools)
 add_subdirectory(bench)
