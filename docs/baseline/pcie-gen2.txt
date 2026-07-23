@@ -1,0 +1,63 @@
+p5hrt-direct 0.1.0 (a15a4e1-dirty)  2026-07-23T20:24:25Z
+
+MODELO
+------
+  hef                      /usr/share/hailo-models/yolov6n_h8l.hef
+  entrada                  640x640x3 UINT8 NHWC  1228800 B  yolov6n/input_layer1
+  salida                   NMS FLOAT32 HAILO NMS BY CLASS  160320 B  yolov6n/yolox_nms_postprocess
+  bytes por fotograma      entrada 1228800, salida 160320
+  cola asincrona           8
+
+CONFIGURACION
+-------------
+  buffers                  alineados a pagina, dma_map, pre-tocados
+  planificador             desactivado
+  fotogramas por fase      1200
+  calentamiento            150 fotogramas
+  afinidad                 nucleo 3
+  batch                    por defecto del modelo
+
+RESULTADOS
+----------
+  modo   vuelo  fotog.      fps       p50       p90       p95       p99       max        hw
+  ----- ------ ------- --------  --------  --------  --------  --------  --------  --------
+  async      1    1200    114.7    8503.2    9118.7    9405.0   10928.9   15913.0    7155.5
+  async      2    1200    221.4    8824.2    9360.8    9853.6   11842.2   18061.5    7304.3
+  async      3    1200    302.5    9884.0   10016.8   10114.2   10749.1   16496.9    7388.3
+  async      4    1200    303.6   13131.8   13176.0   13235.1   13599.6   21847.1    7430.6
+  async      5    1200    303.5   16416.9   16552.1   16602.5   17154.1   25950.0    7456.0
+  async      6    1200    303.5   19706.8   19775.2   19841.6   20547.0   28157.7    7473.0
+  async      8    1200    303.7   26279.7   26346.3   26401.6   27473.4   33528.8    7485.0
+
+  Latencias en microsegundos. En asincrono la latencia incluye la espera en cola,
+  que es lo que ve la aplicacion; hw es el tiempo dentro del Hailo.
+
+RECURSOS POR FASE
+-----------------
+  modo   vuelo    heap D   maxrss D   fallos m.   fallos M.   ctx vol/inv
+  ----- ------ --------- ---------- ----------- ----------- -------------
+  async      1      1472         0 kB           2           0   33044/23075 
+  async      2      1376         0 kB           3           0   31891/22842 
+  async      3       848         0 kB           0           0   29093/21097 
+  async      4       912         0 kB           1           0   29169/21181 
+  async      5       976         0 kB           1           0   28833/20940 
+  async      6        96         0 kB           2           0   28833/20956 
+  async      8      2688       128 kB           1           0   29717/21368 
+
+  heap D es la variacion de mallinfo2 durante la fase de medicion. Distinto de
+  cero significa que se asigna memoria despues del calentamiento.
+
+ENTORNO
+-------
+  temperatura antes        cpu-thermal 58.4 C
+  temperatura despues      cpu-thermal 57.3 C
+  frecuencia antes         2400 2400 2400 2400 MHz
+  frecuencia despues       2400 2400 2400 2400 MHz
+  governor                 ondemand
+  throttling durante       no
+
+COMPROBACIONES
+--------------
+  [  ok ] huella de salida identica en todas las fases: 9374abf2074e1e83
+  [  ok ] los slots de un mismo pase coinciden entre si
+  [  ok ] 2.24 bytes de heap por fotograma en el peor caso
