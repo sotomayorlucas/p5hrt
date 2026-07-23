@@ -60,6 +60,12 @@ struct EdgeInfo {
     uint32_t features = 0;
     std::string format_type;
     std::string format_order;
+    // Cuantización del borde. Para una entrada, es lo que el cliente necesita
+    // para convertir su tensor real a los uint8 que el modelo espera.
+    float qp_scale = 1.0F;
+    float qp_zp = 0.0F;
+    float limvals_min = 0.0F;
+    float limvals_max = 255.0F;
 };
 
 // Propiedad de un HEF cargado y de todos sus buffers.

@@ -130,6 +130,13 @@ void ClientSession::fill_session_ready(ipc::SessionReadyPayload &payload, int fd
     payload.layout = view_.layout();
     payload.granted_slots = granted_slots_;
     payload.granted_in_flight = granted_in_flight_;
+    if (model_ && !model_->inputs().empty()) {
+        const EdgeInfo &in = model_->inputs()[0];
+        payload.input_qp_scale = in.qp_scale;
+        payload.input_qp_zp = in.qp_zp;
+        payload.input_limvals_min = in.limvals_min;
+        payload.input_limvals_max = in.limvals_max;
+    }
     fds[0] = segment_.fd();
     fds[1] = submit_notifier_.fd();
     fds[2] = complete_notifier_.fd();
@@ -149,6 +156,13 @@ void ClientSession::describe_model(ipc::ModelDescription &model) const
     model.output_count = static_cast<uint32_t>(model_->outputs().size());
     model.max_slots = granted_slots_;
     model.max_in_flight = granted_in_flight_;
+    if (!model_->inputs().empty()) {
+        const EdgeInfo &in = model_->inputs()[0];
+        model.input_qp_scale = in.qp_scale;
+        model.input_qp_zp = in.qp_zp;
+        model.input_limvals_min = in.limvals_min;
+        model.input_limvals_max = in.limvals_max;
+    }
 }
 
 void ClientSession::collect_metrics(ipc::MetricsReplyPayload &reply) const

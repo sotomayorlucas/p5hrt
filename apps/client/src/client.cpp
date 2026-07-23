@@ -63,6 +63,10 @@ bool Client::connect(const std::string &socket_path, std::string &error)
     model_.output_bytes_per_frame = ack->model.output_bytes_per_frame;
     model_.max_slots = ack->model.max_slots;
     model_.max_in_flight = ack->model.max_in_flight;
+    model_.input_qp_scale = ack->model.input_qp_scale;
+    model_.input_qp_zp = ack->model.input_qp_zp;
+    model_.input_limvals_min = ack->model.input_limvals_min;
+    model_.input_limvals_max = ack->model.input_limvals_max;
     message.close_fds();
     return true;
 }
@@ -118,6 +122,10 @@ bool Client::open_session(uint32_t requested_slots, uint32_t requested_in_flight
     // la refrescamos de la disposicion recibida por si acaso.
     model_.input_bytes_per_frame = ready->layout.input_bytes_per_slot;
     model_.output_bytes_per_frame = ready->layout.output_bytes_per_slot;
+    model_.input_qp_scale = ready->input_qp_scale;
+    model_.input_qp_zp = ready->input_qp_zp;
+    model_.input_limvals_min = ready->input_limvals_min;
+    model_.input_limvals_max = ready->input_limvals_max;
     session_open_ = true;
     return true;
 }

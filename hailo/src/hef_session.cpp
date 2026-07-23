@@ -30,6 +30,15 @@ EdgeInfo describe(const hailort::InferModel::InferStream &stream)
     const hailo_format_t format = stream.format();
     edge.format_type = hailort::HailoRTCommon::get_format_type_str(format.type);
     edge.format_order = hailort::HailoRTCommon::get_format_order_str(format.order);
+    // La cuantización puede variar por canal; para el uso del cliente basta la
+    // del primer canal, que es la del tensor cuando la cuantización es única.
+    const std::vector<hailo_quant_info_t> quant = stream.get_quant_infos();
+    if (!quant.empty()) {
+        edge.qp_scale = quant[0].qp_scale;
+        edge.qp_zp = quant[0].qp_zp;
+        edge.limvals_min = quant[0].limvals_min;
+        edge.limvals_max = quant[0].limvals_max;
+    }
     return edge;
 }
 

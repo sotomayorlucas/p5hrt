@@ -26,6 +26,11 @@ public:
         uint64_t output_bytes_per_frame = 0;
         uint32_t max_slots = 0;
         uint32_t max_in_flight = 0;
+        // Cuantización de la entrada del modelo, para preparar el tensor.
+        float input_qp_scale = 1.0F;
+        float input_qp_zp = 0.0F;
+        float input_limvals_min = 0.0F;
+        float input_limvals_max = 255.0F;
     };
 
     struct Completion {

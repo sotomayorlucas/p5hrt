@@ -73,6 +73,7 @@ add_subdirectory(tools)
 add_subdirectory(bench)
 add_subdirectory(apps/daemon)
 add_subdirectory(apps/client)
+add_subdirectory(apps/homepulse)
 
 message(STATUS "p5hrt ${PROJECT_VERSION} (${P5HRT_GIT_COMMIT})")
 message(STATUS "  build type : ${CMAKE_BUILD_TYPE}")

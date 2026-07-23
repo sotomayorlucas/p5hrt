@@ -17,3 +17,7 @@ hailort.log
 
 .claude/settings.local.json
 
+
+# Artefactos del Dataflow Compiler
+*.log
+models/telemetry/*.har

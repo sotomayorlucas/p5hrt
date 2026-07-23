@@ -58,6 +58,12 @@ struct ModelDescription {
     uint32_t output_count;
     uint32_t max_slots;
     uint32_t max_in_flight;
+    // Cuantización de la entrada, para que el cliente convierta su tensor real a
+    // los uint8 del modelo sin tener que abrir el HEF.
+    float input_qp_scale;
+    float input_qp_zp;
+    float input_limvals_min;
+    float input_limvals_max;
 };
 
 struct HelloAckPayload {
@@ -79,6 +85,13 @@ struct SessionReadyPayload {
     SegmentLayout layout;
     uint32_t granted_slots;
     uint32_t granted_in_flight;
+    // Cuantización de la entrada del modelo ya cargado. Va aquí, y no solo en el
+    // HelloAck, porque el modelo se carga al abrir la sesión: es el primer
+    // momento en que estos valores son reales.
+    float input_qp_scale;
+    float input_qp_zp;
+    float input_limvals_min;
+    float input_limvals_max;
 };
 
 struct MetricsReplyPayload {
