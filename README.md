@@ -12,14 +12,14 @@ cada etapa tiene un criterio de salida medible.
 
 ## Estado
 
-**MVP 1 funcional.** Existe `p5hrtd`, el daemon de un modelo, con `libp5hrt`,
-`p5hrtctl` y `p5hrt-bench-client`. El daemon produce resultados byte a byte
-idénticos a la ejecución directa y alcanza su mismo techo de throughput.
-Falta el soak de una hora a través del daemon.
+**MVP 2 funcional.** Motor de streaming no visual de punta a punta: telemetría
+de `/proc` → ventanas → cuantización → clasificación en el Hailo, con `homepulse`
+como aplicación de referencia. Falta el soak de varias horas.
 
 - Plataforma congelada: `docs/platform/` — ver `docs/etapa-0.md`.
 - Laboratorio de rendimiento: `docs/mvp-0.md`.
-- Daemon de un modelo: `docs/mvp-1.md`. Verificación: `./scripts/mvp1-verify.sh`.
+- Daemon de un modelo (MVP 1): `docs/mvp-1.md`. Verificación: `./scripts/mvp1-verify.sh`.
+- Motor de streaming (MVP 2): `docs/mvp-2.md`. Aplicación: `apps/homepulse/`.
 
 ## Compilar
 
