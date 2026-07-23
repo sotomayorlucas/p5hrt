@@ -12,11 +12,14 @@ cada etapa tiene un criterio de salida medible.
 
 ## Estado
 
-**MVP 0 cerrado.** Existen `p5hrt-probe`, `p5hrt-direct` y `p5hrt-bench`.
-Siguiente paso: `p5hrtd`, el daemon de un modelo (MVP 1).
+**MVP 1 funcional.** Existe `p5hrtd`, el daemon de un modelo, con `libp5hrt`,
+`p5hrtctl` y `p5hrt-bench-client`. El daemon produce resultados byte a byte
+idénticos a la ejecución directa y alcanza su mismo techo de throughput.
+Falta el soak de una hora a través del daemon.
 
 - Plataforma congelada: `docs/platform/` — ver `docs/etapa-0.md`.
-- Líneas base y soak de una hora: `docs/baseline/` — ver `docs/mvp-0.md`.
+- Laboratorio de rendimiento: `docs/mvp-0.md`.
+- Daemon de un modelo: `docs/mvp-1.md`. Verificación: `./scripts/mvp1-verify.sh`.
 
 ## Compilar
 

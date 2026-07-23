@@ -14,6 +14,23 @@
 
 namespace p5hrt {
 
+// Arenas de tensores provistas desde fuera: las del segmento de memoria
+// compartida del daemon. En este modo HefSession no reserva buffers, sino que
+// apunta los bindings de HailoRT directamente a esta memoria, de modo que la
+// NPU lee de la misma pagina fisica en la que escribio el cliente.
+//
+// Exige exactamente una entrada y una salida. Empaquetar varios bordes por
+// slot dentro de una arena es trabajo del registro de modelos de MVP 3; meterlo
+// aqui a medias seria peor que declarar el limite.
+struct ExternalArenas {
+    uint8_t *input_base = nullptr;
+    uint64_t input_stride = 0;
+    uint64_t input_arena_bytes = 0; // rango contiguo a registrar para DMA
+    uint8_t *output_base = nullptr;
+    uint64_t output_stride = 0;
+    uint64_t output_arena_bytes = 0;
+};
+
 struct SessionOptions {
     std::string hef_path;
     // Vacio: el primer dispositivo disponible.
@@ -29,6 +46,9 @@ struct SessionOptions {
     // El planificador de HailoRT sobra con un solo modelo y anade una capa
     // entre nosotros y el hardware justo donde queremos medir.
     bool use_scheduler = false;
+    // nullptr: modo propietario, HefSession reserva sus buffers. Si se
+    // proporciona, los bindings apuntan a estas arenas externas.
+    const ExternalArenas *external = nullptr;
 };
 
 struct EdgeInfo {
@@ -86,6 +106,8 @@ public:
     // simular preprocesamiento escribiendo sobre el tensor real.
     uint8_t *input_data(size_t slot, size_t edge);
     size_t input_size(size_t edge) const;
+    const uint8_t *output_data(size_t slot, size_t edge) const;
+    size_t output_size(size_t edge) const;
 
     std::optional<double> hw_latency_us();
     std::optional<size_t> async_queue_size() const;
@@ -93,21 +115,58 @@ public:
 private:
     HefSession() = default;
 
+    // Un buffer por (slot, borde), como par puntero-tamano. Esta indireccion es
+    // lo que permite que bindings, DMA y huella funcionen igual tanto si la
+    // memoria la posee HefSession como si apunta a la arena compartida.
+    struct BufferView {
+        uint8_t *data = nullptr;
+        size_t size = 0;
+    };
+
+    // Region registrada para DMA, para poder deshacer el registro en el orden
+    // correcto sin depender de si es propia o externa.
+    struct DmaRegion {
+        void *address = nullptr;
+        size_t size = 0;
+        hailo_dma_buffer_direction_t direction;
+    };
+
+    BufferView &input_view(size_t slot, size_t edge)
+    {
+        return input_views_[slot * inputs_.size() + edge];
+    }
+    const BufferView &input_view(size_t slot, size_t edge) const
+    {
+        return input_views_[slot * inputs_.size() + edge];
+    }
+    BufferView &output_view(size_t slot, size_t edge)
+    {
+        return output_views_[slot * outputs_.size() + edge];
+    }
+    const BufferView &output_view(size_t slot, size_t edge) const
+    {
+        return output_views_[slot * outputs_.size() + edge];
+    }
+
     // El orden de declaracion es el orden de destruccion inverso: los buffers
-    // se declaran primero para que sobrevivan al VDevice que los tiene mapeados.
-    std::vector<PageBuffer> input_buffers_;
-    std::vector<PageBuffer> output_buffers_;
+    // propios se declaran primero para que sobrevivan al VDevice que los mapea.
+    std::vector<PageBuffer> owned_input_buffers_;
+    std::vector<PageBuffer> owned_output_buffers_;
 
     std::unique_ptr<hailort::VDevice> vdevice_;
     std::shared_ptr<hailort::InferModel> model_;
     std::unique_ptr<hailort::ConfiguredInferModel> configured_;
     std::vector<hailort::ConfiguredInferModel::Bindings> bindings_;
 
+    std::vector<BufferView> input_views_;
+    std::vector<BufferView> output_views_;
+    std::vector<DmaRegion> dma_regions_;
+
     std::vector<EdgeInfo> inputs_;
     std::vector<EdgeInfo> outputs_;
     size_t slots_ = 0;
     uint16_t batch_size_ = 0;
-    bool dma_mapped_ = false;
+    bool external_ = false;
     bool activated_ = false;
 };
 

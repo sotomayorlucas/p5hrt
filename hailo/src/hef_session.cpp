@@ -1,5 +1,7 @@
 #include "p5hrt/hef_session.hpp"
 
+#include "p5hrt/tensor_hash.hpp"
+
 #include <hailo/hailort_common.hpp>
 
 #include <cstring>
@@ -31,30 +33,6 @@ EdgeInfo describe(const hailort::InferModel::InferStream &stream)
     return edge;
 }
 
-// xorshift64*. Barato, determinista y sin estado global: la misma semilla da
-// los mismos bytes de entrada en cualquier maquina y en cualquier ejecucion.
-uint64_t next_random(uint64_t &state)
-{
-    state ^= state >> 12;
-    state ^= state << 25;
-    state ^= state >> 27;
-    return state * 0x2545F4914F6CDD1DULL;
-}
-
-void fill_deterministic(uint8_t *data, size_t size, uint64_t seed)
-{
-    uint64_t state = seed != 0 ? seed : 0x9E3779B97F4A7C15ULL;
-    size_t offset = 0;
-    while (offset + sizeof(uint64_t) <= size) {
-        const uint64_t value = next_random(state);
-        std::memcpy(data + offset, &value, sizeof(value));
-        offset += sizeof(value);
-    }
-    while (offset < size) {
-        data[offset++] = static_cast<uint8_t>(next_random(state));
-    }
-}
-
 } // namespace
 
 HefSession::~HefSession()
@@ -62,16 +40,13 @@ HefSession::~HefSession()
     if (activated_ && configured_) {
         configured_->deactivate();
     }
-    // Deshacer los mapeos antes de que se liberen los buffers: HailoRT exige
-    // que la memoria mapeada siga viva hasta que se desmapea.
-    if (dma_mapped_ && vdevice_) {
-        for (PageBuffer &buffer : input_buffers_) {
-            vdevice_->dma_unmap(buffer.mapping(), buffer.mapping_size(),
-                                HAILO_DMA_BUFFER_DIRECTION_H2D);
-        }
-        for (PageBuffer &buffer : output_buffers_) {
-            vdevice_->dma_unmap(buffer.mapping(), buffer.mapping_size(),
-                                HAILO_DMA_BUFFER_DIRECTION_D2H);
+    // Deshacer los mapeos antes de que se libere la memoria que respaldan.
+    // HailoRT exige que la memoria mapeada siga viva hasta que se desmapea; en
+    // modo externo, ademas, hay que desmapear antes de que el daemon suelte el
+    // segmento compartido.
+    if (vdevice_) {
+        for (const DmaRegion &region : dma_regions_) {
+            vdevice_->dma_unmap(region.address, region.size, region.direction);
         }
     }
 }
@@ -140,53 +115,109 @@ std::unique_ptr<HefSession> HefSession::create(const SessionOptions &options, st
     session->configured_ =
         std::make_unique<hailort::ConfiguredInferModel>(std::move(configured.release()));
 
-    // Un buffer por slot y por borde. Todo se reserva aqui; despues de este
-    // punto el camino de medicion no debe tocar el asignador.
     const size_t input_count = session->inputs_.size();
     const size_t output_count = session->outputs_.size();
-    try {
-        session->input_buffers_.reserve(session->slots_ * input_count);
-        session->output_buffers_.reserve(session->slots_ * output_count);
+    session->external_ = options.external != nullptr;
+
+    // Preparar las vistas de buffer: un par (puntero, tamano) por (slot, borde).
+    // A partir de aqui bindings, DMA y huella son identicos en los dos modos.
+    session->input_views_.resize(session->slots_ * input_count);
+    session->output_views_.resize(session->slots_ * output_count);
+
+    if (session->external_) {
+        if (input_count != 1 || output_count != 1) {
+            error = "el modo de arena externa exige un modelo de una entrada y una salida; "
+                    "este tiene " +
+                    std::to_string(input_count) + " y " + std::to_string(output_count);
+            return nullptr;
+        }
+        const ExternalArenas &arena = *options.external;
+        if (arena.input_stride < session->inputs_[0].frame_size ||
+            arena.output_stride < session->outputs_[0].frame_size) {
+            error = "la separacion entre slots de la arena externa es menor que el tensor";
+            return nullptr;
+        }
         for (size_t slot = 0; slot < session->slots_; ++slot) {
-            for (const EdgeInfo &edge : session->inputs_) {
-                session->input_buffers_.emplace_back(edge.frame_size, options.aligned_buffers);
-            }
-            for (const EdgeInfo &edge : session->outputs_) {
-                session->output_buffers_.emplace_back(edge.frame_size, options.aligned_buffers);
-            }
+            session->input_view(slot, 0) = {arena.input_base + arena.input_stride * slot,
+                                            session->inputs_[0].frame_size};
+            session->output_view(slot, 0) = {arena.output_base + arena.output_stride * slot,
+                                             session->outputs_[0].frame_size};
         }
-    } catch (const std::exception &exception) {
-        error = std::string("no se pudieron reservar los buffers: ") + exception.what();
-        return nullptr;
-    }
-
-    if (options.prefault) {
-        for (PageBuffer &buffer : session->input_buffers_) {
-            buffer.prefault();
-        }
-        for (PageBuffer &buffer : session->output_buffers_) {
-            buffer.prefault();
-        }
-    }
-
-    if (options.dma_map) {
-        for (PageBuffer &buffer : session->input_buffers_) {
-            const hailo_status status = session->vdevice_->dma_map(
-                buffer.mapping(), buffer.mapping_size(), HAILO_DMA_BUFFER_DIRECTION_H2D);
-            if (status != HAILO_SUCCESS) {
-                error = "dma_map de entrada fallo con status " + status_text(status);
+        // La arena es contigua: se registra entera de una vez, no slot a slot.
+        if (options.dma_map) {
+            const hailo_status in = session->vdevice_->dma_map(
+                arena.input_base, arena.input_arena_bytes, HAILO_DMA_BUFFER_DIRECTION_H2D);
+            if (in != HAILO_SUCCESS) {
+                error = "dma_map de la arena de entrada fallo con status " + status_text(in);
                 return nullptr;
             }
-        }
-        for (PageBuffer &buffer : session->output_buffers_) {
-            const hailo_status status = session->vdevice_->dma_map(
-                buffer.mapping(), buffer.mapping_size(), HAILO_DMA_BUFFER_DIRECTION_D2H);
-            if (status != HAILO_SUCCESS) {
-                error = "dma_map de salida fallo con status " + status_text(status);
+            session->dma_regions_.push_back(
+                {arena.input_base, arena.input_arena_bytes, HAILO_DMA_BUFFER_DIRECTION_H2D});
+
+            const hailo_status out = session->vdevice_->dma_map(
+                arena.output_base, arena.output_arena_bytes, HAILO_DMA_BUFFER_DIRECTION_D2H);
+            if (out != HAILO_SUCCESS) {
+                error = "dma_map de la arena de salida fallo con status " + status_text(out);
                 return nullptr;
             }
+            session->dma_regions_.push_back(
+                {arena.output_base, arena.output_arena_bytes, HAILO_DMA_BUFFER_DIRECTION_D2H});
         }
-        session->dma_mapped_ = true;
+    } else {
+        // Modo propietario: un PageBuffer por slot y por borde. Todo se reserva
+        // aqui; despues de este punto el camino de medicion no toca el asignador.
+        try {
+            session->owned_input_buffers_.reserve(session->slots_ * input_count);
+            session->owned_output_buffers_.reserve(session->slots_ * output_count);
+            for (size_t slot = 0; slot < session->slots_; ++slot) {
+                for (const EdgeInfo &edge : session->inputs_) {
+                    session->owned_input_buffers_.emplace_back(edge.frame_size,
+                                                               options.aligned_buffers);
+                }
+                for (const EdgeInfo &edge : session->outputs_) {
+                    session->owned_output_buffers_.emplace_back(edge.frame_size,
+                                                                options.aligned_buffers);
+                }
+            }
+        } catch (const std::exception &exception) {
+            error = std::string("no se pudieron reservar los buffers: ") + exception.what();
+            return nullptr;
+        }
+
+        for (size_t i = 0; i < session->owned_input_buffers_.size(); ++i) {
+            PageBuffer &buffer = session->owned_input_buffers_[i];
+            if (options.prefault) {
+                buffer.prefault();
+            }
+            session->input_views_[i] = {buffer.data(), buffer.size()};
+            if (options.dma_map) {
+                const hailo_status status = session->vdevice_->dma_map(
+                    buffer.mapping(), buffer.mapping_size(), HAILO_DMA_BUFFER_DIRECTION_H2D);
+                if (status != HAILO_SUCCESS) {
+                    error = "dma_map de entrada fallo con status " + status_text(status);
+                    return nullptr;
+                }
+                session->dma_regions_.push_back({buffer.mapping(), buffer.mapping_size(),
+                                                 HAILO_DMA_BUFFER_DIRECTION_H2D});
+            }
+        }
+        for (size_t i = 0; i < session->owned_output_buffers_.size(); ++i) {
+            PageBuffer &buffer = session->owned_output_buffers_[i];
+            if (options.prefault) {
+                buffer.prefault();
+            }
+            session->output_views_[i] = {buffer.data(), buffer.size()};
+            if (options.dma_map) {
+                const hailo_status status = session->vdevice_->dma_map(
+                    buffer.mapping(), buffer.mapping_size(), HAILO_DMA_BUFFER_DIRECTION_D2H);
+                if (status != HAILO_SUCCESS) {
+                    error = "dma_map de salida fallo con status " + status_text(status);
+                    return nullptr;
+                }
+                session->dma_regions_.push_back({buffer.mapping(), buffer.mapping_size(),
+                                                 HAILO_DMA_BUFFER_DIRECTION_D2H});
+            }
+        }
     }
 
     session->bindings_.reserve(session->slots_);
@@ -197,32 +228,30 @@ std::unique_ptr<HefSession> HefSession::create(const SessionOptions &options, st
             return nullptr;
         }
         for (size_t edge = 0; edge < input_count; ++edge) {
-            const EdgeInfo &info = session->inputs_[edge];
-            PageBuffer &buffer = session->input_buffers_[slot * input_count + edge];
-            auto stream = bindings->input(info.name);
+            const BufferView &view = session->input_view(slot, edge);
+            auto stream = bindings->input(session->inputs_[edge].name);
             if (!stream) {
-                error = "bindings.input(" + info.name + ") fallo con status " +
+                error = "bindings.input(" + session->inputs_[edge].name + ") fallo con status " +
                         status_text(stream.status());
                 return nullptr;
             }
             const hailo_status status =
-                stream->set_buffer(hailort::MemoryView(buffer.data(), buffer.size()));
+                stream->set_buffer(hailort::MemoryView(view.data, view.size));
             if (status != HAILO_SUCCESS) {
                 error = "set_buffer de entrada fallo con status " + status_text(status);
                 return nullptr;
             }
         }
         for (size_t edge = 0; edge < output_count; ++edge) {
-            const EdgeInfo &info = session->outputs_[edge];
-            PageBuffer &buffer = session->output_buffers_[slot * output_count + edge];
-            auto stream = bindings->output(info.name);
+            const BufferView &view = session->output_view(slot, edge);
+            auto stream = bindings->output(session->outputs_[edge].name);
             if (!stream) {
-                error = "bindings.output(" + info.name + ") fallo con status " +
+                error = "bindings.output(" + session->outputs_[edge].name + ") fallo con status " +
                         status_text(stream.status());
                 return nullptr;
             }
             const hailo_status status =
-                stream->set_buffer(hailort::MemoryView(buffer.data(), buffer.size()));
+                stream->set_buffer(hailort::MemoryView(view.data, view.size));
             if (status != HAILO_SUCCESS) {
                 error = "set_buffer de salida fallo con status " + status_text(status);
                 return nullptr;
@@ -268,44 +297,47 @@ void HefSession::prepare_buffers(uint64_t seed)
     const size_t input_count = inputs_.size();
     for (size_t slot = 0; slot < slots_; ++slot) {
         for (size_t edge = 0; edge < input_count; ++edge) {
-            PageBuffer &buffer = input_buffers_[slot * input_count + edge];
+            const BufferView &view = input_view(slot, edge);
             // La misma semilla por borde en todos los slots: entradas identicas.
-            fill_deterministic(buffer.data(), buffer.size(), seed + edge);
+            fill_deterministic(view.data, view.size, seed + edge);
         }
     }
     // Las salidas a cero para que la huella no dependa de restos anteriores en
     // la cola de un tensor NMS que no se rellena entero.
-    for (PageBuffer &buffer : output_buffers_) {
-        std::memset(buffer.data(), 0, buffer.size());
+    for (const BufferView &view : output_views_) {
+        std::memset(view.data, 0, view.size);
     }
 }
 
 uint64_t HefSession::output_fingerprint(size_t slot) const
 {
-    constexpr uint64_t kOffsetBasis = 1469598103934665603ULL;
-    constexpr uint64_t kPrime = 1099511628211ULL;
-
-    uint64_t hash = kOffsetBasis;
+    uint64_t hash = kFnvOffsetBasis;
     const size_t output_count = outputs_.size();
     for (size_t edge = 0; edge < output_count; ++edge) {
-        const PageBuffer &buffer = output_buffers_[slot * output_count + edge];
-        const uint8_t *bytes = buffer.data();
-        for (size_t offset = 0; offset < buffer.size(); ++offset) {
-            hash ^= bytes[offset];
-            hash *= kPrime;
-        }
+        const BufferView &view = output_view(slot, edge);
+        hash = fnv1a(view.data, view.size, hash);
     }
     return hash;
 }
 
 uint8_t *HefSession::input_data(size_t slot, size_t edge)
 {
-    return input_buffers_[slot * inputs_.size() + edge].data();
+    return input_view(slot, edge).data;
 }
 
 size_t HefSession::input_size(size_t edge) const
 {
     return inputs_[edge].frame_size;
+}
+
+const uint8_t *HefSession::output_data(size_t slot, size_t edge) const
+{
+    return output_view(slot, edge).data;
+}
+
+size_t HefSession::output_size(size_t edge) const
+{
+    return outputs_[edge].frame_size;
 }
 
 std::optional<double> HefSession::hw_latency_us()

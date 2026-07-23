@@ -29,6 +29,10 @@ public:
 
     SubmitRing &submit_ring() { return submit_ring_; }
     CompleteRing &complete_ring() { return complete_ring_; }
+    // Los contadores de tamano y desborde son solo lectura y las metricas se
+    // recogen desde un metodo const; de ahi las sobrecargas constantes.
+    const SubmitRing &submit_ring() const { return submit_ring_; }
+    const CompleteRing &complete_ring() const { return complete_ring_; }
 
     bool valid_slot(uint32_t slot) const { return slot < layout_.slot_count; }
 

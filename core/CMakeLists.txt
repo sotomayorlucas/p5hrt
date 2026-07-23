@@ -5,7 +5,8 @@ add_library(p5hrt_core STATIC
     src/stats.cpp
     src/page_buffer.cpp
     src/resource_usage.cpp
-    src/cpu_sampler.cpp)
+    src/cpu_sampler.cpp
+    src/tensor_hash.cpp)
 
 target_include_directories(p5hrt_core PUBLIC include)
 target_link_libraries(p5hrt_core PUBLIC Threads::Threads)
