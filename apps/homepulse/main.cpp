@@ -11,6 +11,7 @@
 
 #include "p5hrt/client.hpp"
 #include "p5hrt/clock.hpp"
+#include "p5hrt/persist/event_log.hpp"
 #include "p5hrt/preprocess/window_quantizer.hpp"
 #include "p5hrt/stats.hpp"
 #include "p5hrt/stream/sample_history.hpp"
@@ -26,10 +27,12 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -45,6 +48,9 @@ struct Options {
     std::string socket_path = "/run/p5hrt/p5hrtd.sock";
     std::string model;          // vacio: el unico modelo cargado en el daemon
     stream::SourceSet sources = stream::SourceSet::all(); // fuentes de telemetria activas
+    std::string log_path;                 // vacio: no se registran eventos
+    uint64_t log_capacity = 131072;       // ~1.5 dias a 1 evento/s; potencia de dos
+    std::string dump_log;                 // si se da, vuelca ese registro y sale
     double interval_ms = 100.0; // cadencia de captura (10 Hz por defecto)
     bool stress = false;        // captura tan rápido como se pueda
     Profile profile = Profile::Latency;
@@ -219,6 +225,63 @@ int argmax_u8(const uint8_t *data, size_t n)
     return best;
 }
 
+// Separación entre el top-1 y el top-2 de los logits uint8, en [0,1]: una
+// confianza barata sin softmax. 0 = empate (el modelo no separó).
+float top1_margin(const uint8_t *data, size_t n)
+{
+    uint8_t top1 = 0, top2 = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const uint8_t v = data[i];
+        if (v >= top1) {
+            top2 = top1;
+            top1 = v;
+        } else if (v > top2) {
+            top2 = v;
+        }
+    }
+    return static_cast<float>(top1 - top2) / 255.0F;
+}
+
+const char *state_label(uint32_t state)
+{
+    return state < kClasses ? kStateNames[state].data() : "-";
+}
+
+// Vuelca un registro de eventos a texto. Es el contrato de datos que consumirá
+// la interfaz de la Beta 1; de momento, una tabla legible.
+int dump_event_log(const std::string &path)
+{
+    std::string error;
+    auto log = persist::EventLog::open_readonly(path, error);
+    if (!log) {
+        std::fprintf(stderr, "homepulse: no se pudo abrir el registro: %s\n", error.c_str());
+        return 1;
+    }
+    std::vector<persist::EventRecord> events(log->capacity());
+    const size_t got = log->read_recent(events.data(), events.size());
+    std::printf("# registro %s: %zu eventos (de %llu totales, capacidad %llu)\n", path.c_str(), got,
+                static_cast<unsigned long long>(log->total_appended()),
+                static_cast<unsigned long long>(log->capacity()));
+    std::printf("# seq  hora                estado           conf  flags\n");
+    for (size_t i = 0; i < got; ++i) {
+        const persist::EventRecord &e = events[i];
+        const std::time_t secs = static_cast<std::time_t>(e.wall_ns / 1000000000ULL);
+        std::tm tm{};
+        ::localtime_r(&secs, &tm);
+        char when[32];
+        std::strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", &tm);
+        char flags[4] = {
+            (e.flags & persist::kFlagTransition) ? 'T' : '.',
+            (e.flags & persist::kFlagHeartbeat) ? 'H' : '.',
+            (e.flags & persist::kFlagLowConfidence) ? '?' : '.',
+            '\0',
+        };
+        std::printf("%6llu  %s  %-15s  %.2f  %s\n", static_cast<unsigned long long>(e.seq), when,
+                    state_label(e.state), static_cast<double>(e.confidence), flags);
+    }
+    return 0;
+}
+
 void print_usage(std::FILE *out)
 {
     std::fprintf(out,
@@ -228,6 +291,9 @@ void print_usage(std::FILE *out)
                  "  --model NOMBRE    Modelo a usar (vacio: el unico cargado).\n"
                  "  --disable-source F  Apaga una fuente de telemetria (repetible):\n"
                  "                      cpu memory disk network process connections thermal.\n"
+                 "  --log-path RUTA   Registra eventos clasificados en ese fichero.\n"
+                 "  --log-capacity N  Eventos que retiene el registro (def. 131072).\n"
+                 "  --dump-log RUTA   Vuelca los eventos de un registro y sale.\n"
                  "  --interval-ms N   Cadencia de captura en ms (100 = 10 Hz).\n"
                  "  --stress          Alimenta ventanas a maxima velocidad (estres del motor).\n"
                  "  --profile P       latency | balanced | throughput.\n"
@@ -267,6 +333,12 @@ int main(int argc, char **argv)
                              static_cast<int>(name.size()), name.data());
                 return 2;
             }
+        } else if (arg == "--log-path") {
+            options.log_path = next("--log-path");
+        } else if (arg == "--log-capacity") {
+            options.log_capacity = std::stoull(std::string(next("--log-capacity")));
+        } else if (arg == "--dump-log") {
+            options.dump_log = next("--dump-log");
         } else if (arg == "--interval-ms") {
             options.interval_ms = std::stod(std::string(next("--interval-ms")));
         } else if (arg == "--duration") {
@@ -293,6 +365,11 @@ int main(int argc, char **argv)
                          static_cast<int>(arg.size()), arg.data());
             return 2;
         }
+    }
+
+    // Modo volcado: leer un registro existente y salir, sin tocar el daemon.
+    if (!options.dump_log.empty()) {
+        return dump_event_log(options.dump_log);
     }
 
     uint32_t stride = 1;
@@ -367,12 +444,35 @@ int main(int argc, char **argv)
     std::thread capture(capture_loop, std::cref(options), std::ref(shared));
     pin(options.process_cpu);
 
+    // Registro de eventos, si se pidió. Se abre reusando su historia si el
+    // fichero ya existe: HomePulse sobrevive a un reinicio sin perder lo anterior.
+    std::unique_ptr<persist::EventLog> event_log;
+    if (!options.log_path.empty()) {
+        std::string log_error;
+        event_log = persist::EventLog::open(options.log_path, options.log_capacity, log_error);
+        if (!event_log) {
+            std::fprintf(stderr, "homepulse: no se pudo abrir el registro %s: %s\n",
+                         options.log_path.c_str(), log_error.c_str());
+            return 1;
+        }
+        std::printf("registro de eventos: %s (capacidad %llu, ya %llu eventos)\n",
+                    event_log->path().c_str(),
+                    static_cast<unsigned long long>(event_log->capacity()),
+                    static_cast<unsigned long long>(event_log->total_appended()));
+    }
+
     StageStats stats(2000000);
     std::atomic<uint32_t> current_class{kClasses};
     uint64_t inferences = 0;
     uint64_t busy_ns = 0;
     const uint64_t start_ns = monotonic_ns();
     uint64_t last_status_ns = start_ns;
+    // Estado del registro de eventos: se emite al cambiar de estado o cada
+    // heartbeat, no en cada inferencia (a 10 Hz serían 864k eventos/día inútiles).
+    uint32_t prev_state = kClasses; // kClasses = sin estado previo
+    uint64_t last_event_ns = start_ns;
+    constexpr uint64_t kEventHeartbeatNs = 1000000000ULL; // un latido por segundo
+    constexpr float kLowConfidence = 0.10F;
     const uint64_t duration_ns = static_cast<uint64_t>(options.duration_s * 1e9);
 
     while (!g_stop.load(std::memory_order_acquire)) {
@@ -413,13 +513,45 @@ int main(int argc, char **argv)
 
         if (completion.ok()) {
             const int cls = argmax_u8(client.output_buffer(0), kClasses);
-            current_class.store(static_cast<uint32_t>(cls), std::memory_order_relaxed);
+            const auto state = static_cast<uint32_t>(cls);
+            current_class.store(state, std::memory_order_relaxed);
             stats.queue.add(completion.submit_ns - completion.enqueue_ns);
             stats.inference.add(completion.complete_ns - completion.submit_ns);
             stats.response.add(received_ns - completion.complete_ns);
             stats.total.add(received_ns - window.newest_sample_ns);
             busy_ns += completion.complete_ns - completion.submit_ns;
             ++inferences;
+
+            // Registrar el evento al cambiar de estado o en el latido periódico.
+            const bool transition = state != prev_state;
+            const uint64_t now_ns = monotonic_ns();
+            const bool heartbeat = now_ns - last_event_ns >= kEventHeartbeatNs;
+            if (event_log && (transition || heartbeat)) {
+                const float confidence = top1_margin(client.output_buffer(0), kClasses);
+                persist::EventRecord ev;
+                ev.wall_ns = realtime_ns();
+                ev.mono_ns = window.newest_sample_ns;
+                ev.state = state;
+                ev.prev_state = prev_state; // kClasses si es el primero
+                ev.confidence = confidence;
+                ev.flags = (transition ? persist::kFlagTransition : 0U) |
+                           (heartbeat ? persist::kFlagHeartbeat : 0U) |
+                           (confidence < kLowConfidence ? persist::kFlagLowConfidence : 0U);
+                // Instantánea no sensible: la última fila cuantizada de la ventana
+                // (la telemetría más reciente), truncada al hueco del registro.
+                const uint8_t *last_row =
+                    client.input_buffer(0) + static_cast<size_t>(kWindowSamples - 1) * kFeatures;
+                const uint32_t copy = kFeatures < persist::kSnapshotFeatures
+                                          ? kFeatures
+                                          : persist::kSnapshotFeatures;
+                std::memcpy(ev.snapshot, last_row, copy);
+                event_log->append(ev);
+                prev_state = state;
+                last_event_ns = now_ns; // cualquier evento reinicia el latido
+                if (heartbeat) {
+                    event_log->flush_async(); // acota la pérdida ante un corte
+                }
+            }
         }
 
         const uint64_t now = monotonic_ns();

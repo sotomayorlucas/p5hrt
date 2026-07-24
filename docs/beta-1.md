@@ -51,6 +51,42 @@ Cambian el ancho del vector de features, así que van con la recompilación del
 HEF; se hace una vez, junto al entrenamiento del modelo real (incremento 3), para
 no capturar dos veces.
 
+## 2. Registro de eventos persistente
+
+Módulo `persist`: un anillo circular de tamaño fijo respaldado por un fichero en
+disco (`persist::EventLog`, mmap `MAP_SHARED`). Se reserva entero al abrir; en
+régimen, `append` no asigna ni crece el fichero, y al llenarse sobrescribe el
+evento más antiguo -nunca crece sin límite-. **Sobrevive a reinicios**: si el
+fichero existe y es compatible, se reusa con su historia intacta (criterios de
+Beta 1: registrar 24 h, arrancar tras reiniciar).
+
+Cada `EventRecord` mide 64 bytes (una línea de caché) y guarda solo señales
+**agregadas y no sensibles**: estado clasificado, estado anterior, confianza
+(separación top-1 en [0,1]), banderas (transición / latido / baja confianza) y
+una instantánea numérica cuantizada de la telemetría. Nunca nombres de proceso,
+direcciones ni consultas: no hay contenido sensible que filtrar (criterio de
+Beta 1: no almacenar contenido sensible innecesario).
+
+Un único escritor (HomePulse); los lectores pueden ser otros procesos (la
+interfaz de la Beta 1) que mapean el fichero de solo lectura. La consistencia se
+valida al estilo `SampleHistory`: contra el índice global de escritura, no con un
+seqlock por ranura -que tiene una ventana de lectura rota-. Se comprueba que el
+escritor no lapó el rango copiado; si lo hizo, se rechaza el lote entero.
+
+HomePulse emite un evento **al cambiar de estado o en un latido por segundo** (no
+en cada inferencia: a 10 Hz serían 864k/día inútiles) con `--log-path`. Con el
+modelo sin entrenar la confianza es ~0.06 y todos los eventos salen marcados de
+baja confianza -exactamente el estado "modelo sin confianza suficiente"; el
+modelo real (incremento 3) dará confianza de verdad-. `--dump-log RUTA` vuelca un
+registro a texto: es el contrato de datos que consumirá la interfaz.
+
+Validado: `p5hrt-event-log-tests` (32 comprobaciones) cubre ida y vuelta,
+sobrescritura circular, límite de lectura, supervivencia a reabrir el fichero,
+reinicio ante capacidad incompatible, y el seqlock bajo escritor y lector
+concurrentes (0 lecturas rotas en >1000 lecturas), **limpio bajo
+ThreadSanitizer**. End-to-end: HomePulse registra, un segundo arranque reusa el
+fichero con su historia, y el volcado muestra la línea temporal.
+
 ## Criterios de salida
 
 Beta 1 termina cuando HomePulse se instala en una Pi limpia, arranca tras

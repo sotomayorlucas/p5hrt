@@ -18,4 +18,15 @@ inline uint64_t monotonic_ns()
     return static_cast<uint64_t>(now.tv_sec) * 1000000000ULL + static_cast<uint64_t>(now.tv_nsec);
 }
 
+// Reloj de pared en nanosegundos desde la época Unix. A diferencia de
+// monotonic_ns, NO sirve para medir latencias (un ajuste de NTP lo mueve), pero
+// es lo que un registro de eventos de 24 h necesita: una marca temporal humana,
+// asociable a la hora del día. Se guarda junto a la monotónica, no en su lugar.
+inline uint64_t realtime_ns()
+{
+    timespec now{};
+    ::clock_gettime(CLOCK_REALTIME, &now);
+    return static_cast<uint64_t>(now.tv_sec) * 1000000000ULL + static_cast<uint64_t>(now.tv_nsec);
+}
+
 } // namespace p5hrt

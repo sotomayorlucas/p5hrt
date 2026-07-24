@@ -52,8 +52,10 @@ fi
 
 started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+event_log="$(mktemp -u /tmp/p5hrt-hp-soak-XXXX.eventlog)"
 "${homepulse}" --socket "${sock}" --model telemetry-v1 --interval-ms 100 --profile latency \
-    --capture-cpu 1 --process-cpu 2 --duration "${duration}" >"${hp_out}" 2>&1 &
+    --capture-cpu 1 --process-cpu 2 --duration "${duration}" \
+    --log-path "${event_log}" >"${hp_out}" 2>&1 &
 hpid=$!
 
 rss_of() { awk '/VmRSS/{print $2}' "/proc/$1/status" 2>/dev/null; }
@@ -102,9 +104,18 @@ temp_max="$(awk -F'\t' 'NR>1 && $4!="NA" && $4>m{m=$4} END{print m}' "${rss_log}
     summary 3; echo
     echo "temperatura maxima: ${temp_max} C"
     echo
+    echo "=== registro de eventos (tamano fijo, acotado) ==="
+    if [ -f "${event_log}" ]; then
+        echo "fichero: ${event_log}  bytes: $(stat -c %s "${event_log}")"
+        "${homepulse}" --dump-log "${event_log}" 2>&1 | head -1
+        echo "ultimos eventos:"
+        "${homepulse}" --dump-log "${event_log}" 2>&1 | tail -5
+    fi
+    echo
     echo "=== log del daemon ==="
     cat "${daemon_log}"
 } >"${report}"
+rm -f "${event_log}"
 
 cat "${report}"
 echo
