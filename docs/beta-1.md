@@ -102,11 +102,24 @@ Un nombre de estado inexistente es un error con la lista de estados válidos, no
 un marcado silencioso. Validado end-to-end (`scripts/homepulse-mark-check.sh`):
 marcar un evento, rechazar un estado inválido, y ver la anotación en el volcado.
 
-Queda como interfaz completa (más adelante en Beta 1) una vista viva que componga
-la línea temporal del registro con las métricas del runtime del daemon
-(`p5hrtctl metrics`: throughput, ocupación del Hailo, latencias) y permita el
-marcado interactivo. El contrato de datos -registro de eventos + correcciones-
-ya está fijado.
+**Vista viva** (`homepulse --view REGISTRO`): la interfaz de solo lectura, fuera
+del camino crítico -consume eventos ya procesados, no participa de la
+inferencia-. Compone la línea temporal del registro (estado actual, últimos
+eventos, correcciones anotadas, contadores de transiciones y baja confianza) con
+las **métricas del runtime del daemon** (clientes, sesiones, en vuelo,
+throughput, ocupación del Hailo, uptime), refrescando cada segundo. Al pie
+recuerda cómo marcar un falso positivo.
+
+Construir la vista destapó un fallo real: el daemon nunca rellenaba `uptime_ns`
+ni `busy_ns` en la respuesta de métricas, así que el throughput y la ocupación de
+la NPU salían en blanco tanto en `p5hrtctl metrics` como en la vista. Corregido:
+el servidor marca su arranque y suma las inferencias (media x cuenta) para el
+tiempo de NPU ocupada. Ahora `p5hrtctl metrics` da uptime, throughput y ocupación
+reales (p.ej. 533 fps, 55.8 %).
+
+Queda como remate (más adelante en Beta 1) el marcado interactivo desde la propia
+vista y las latencias por etapa; el contrato de datos -eventos + correcciones-
+y la composición con las métricas ya están.
 
 ## 5. Instalación con systemd
 

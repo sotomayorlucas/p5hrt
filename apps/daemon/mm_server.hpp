@@ -64,6 +64,7 @@ private:
     std::unique_ptr<engine::Engine> engine_;
     std::map<uint32_t, std::unique_ptr<MmSession>> sessions_;
     std::atomic<uint32_t> next_session_id_{1};
+    uint64_t start_ns_ = 0; // marca de arranque, para el uptime de las métricas
 
     std::mutex clients_mutex_; // protege client_sockets_
     std::vector<int> client_sockets_;

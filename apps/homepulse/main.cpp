@@ -29,6 +29,7 @@
 #include <ctime>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -54,6 +55,8 @@ struct Options {
     std::string mark_log;                 // si se da, marca un falso positivo y sale
     uint64_t mark_event = 0;              // seq del evento a corregir
     std::string mark_correct;             // nombre del estado correcto
+    std::string view_log;                 // si se da, muestra la vista viva y sale
+    double refresh_ms = 1000.0;           // refresco de la vista viva
     double interval_ms = 100.0; // cadencia de captura (10 Hz por defecto)
     bool stress = false;        // captura tan rápido como se pueda
     Profile profile = Profile::Latency;
@@ -380,6 +383,137 @@ int dump_event_log(const std::string &path)
     return 0;
 }
 
+// Cuenta correcciones por seq del evento original en el registro .corr.
+size_t load_corrections(const std::string &log_path, std::vector<persist::EventRecord> &out)
+{
+    std::string error;
+    auto corr = persist::EventLog::open_readonly(corrections_path(log_path), error);
+    if (!corr) {
+        out.clear();
+        return 0;
+    }
+    out.resize(corr->capacity());
+    const size_t n = corr->read_recent(out.data(), out.size());
+    out.resize(n);
+    return n;
+}
+
+// Vista viva de la interfaz de Beta 1: compone la línea temporal del registro de
+// eventos con las métricas del runtime del daemon. Es de solo lectura y fuera del
+// camino crítico: consume eventos ya procesados, no participa de la inferencia.
+int view_dashboard(const Options &options)
+{
+    std::string error;
+    auto log = persist::EventLog::open_readonly(options.view_log, error);
+    if (!log) {
+        std::fprintf(stderr, "homepulse: no se pudo abrir el registro: %s\n", error.c_str());
+        return 1;
+    }
+
+    // El daemon es opcional: sin él se muestra la línea temporal sin métricas.
+    Client client;
+    std::string connect_error;
+    const bool have_daemon = client.connect(options.socket_path, connect_error);
+
+    std::signal(SIGINT, handle_signal);
+    std::signal(SIGTERM, handle_signal);
+
+    std::vector<persist::EventRecord> events(log->capacity());
+    std::vector<persist::EventRecord> corrections;
+    const uint64_t refresh_ns = static_cast<uint64_t>(options.refresh_ms * 1e6);
+
+    while (!g_stop.load(std::memory_order_acquire)) {
+        const size_t got = log->read_recent(events.data(), events.size());
+        const size_t n_corr = load_corrections(options.view_log, corrections);
+
+        // Contadores de la ventana visible.
+        uint64_t transitions = 0, low_conf = 0;
+        for (size_t i = 0; i < got; ++i) {
+            if (events[i].flags & persist::kFlagTransition) {
+                ++transitions;
+            }
+            if (events[i].flags & persist::kFlagLowConfidence) {
+                ++low_conf;
+            }
+        }
+
+        std::printf("\033[2J\033[H"); // limpiar y al inicio
+        std::time_t now = static_cast<std::time_t>(realtime_ns() / 1000000000ULL);
+        std::tm tm{};
+        ::localtime_r(&now, &tm);
+        char clock[32];
+        std::strftime(clock, sizeof(clock), "%Y-%m-%d %H:%M:%S", &tm);
+        std::printf("HomePulse — %s\n", clock);
+        std::printf("registro: %s   %llu eventos totales, %zu correcciones\n", options.view_log.c_str(),
+                    static_cast<unsigned long long>(log->total_appended()), n_corr);
+
+        if (got > 0) {
+            const persist::EventRecord &cur = events[got - 1];
+            std::printf("\nestado actual: %-15s  confianza %.2f%s\n", state_label(cur.state),
+                        static_cast<double>(cur.confidence),
+                        (cur.flags & persist::kFlagLowConfidence) ? "  (baja confianza)" : "");
+        } else {
+            std::printf("\nestado actual: (sin eventos aún)\n");
+        }
+        std::printf("visible: %zu eventos, %llu transiciones, %llu de baja confianza\n", got,
+                    static_cast<unsigned long long>(transitions),
+                    static_cast<unsigned long long>(low_conf));
+
+        std::printf("\nlínea temporal (últimos):\n");
+        const size_t show = got < 12 ? got : 12;
+        for (size_t i = got - show; i < got; ++i) {
+            const persist::EventRecord &e = events[i];
+            const std::time_t secs = static_cast<std::time_t>(e.wall_ns / 1000000000ULL);
+            std::tm etm{};
+            ::localtime_r(&secs, &etm);
+            char when[16];
+            std::strftime(when, sizeof(when), "%H:%M:%S", &etm);
+            int corrected = -1;
+            for (const persist::EventRecord &c : corrections) {
+                if (c.mono_ns == e.seq) {
+                    corrected = static_cast<int>(c.state);
+                }
+            }
+            std::printf("  %6llu  %s  %-15s  %.2f%s\n", static_cast<unsigned long long>(e.seq), when,
+                        state_label(e.state), static_cast<double>(e.confidence),
+                        corrected >= 0 ? "  -> corregido" : "");
+        }
+
+        std::printf("\nruntime (daemon):\n");
+        if (have_daemon) {
+            std::string m_error;
+            if (auto m = client.query_metrics(m_error)) {
+                const double uptime_s = static_cast<double>(m->uptime_ns) / 1e9;
+                const double busy_s = static_cast<double>(m->busy_ns) / 1e9;
+                std::printf("  clientes %u  sesiones %u  en vuelo %u  completados %llu\n",
+                            m->clients_connected, m->sessions_open, m->in_flight_now,
+                            static_cast<unsigned long long>(m->frames_completed));
+                if (uptime_s > 0.0) {
+                    std::printf("  throughput %.1f fps  ocupación NPU %.1f %%  uptime %.0f s\n",
+                                static_cast<double>(m->frames_completed) / uptime_s,
+                                100.0 * busy_s / uptime_s, uptime_s);
+                }
+            } else {
+                std::printf("  (sin métricas: %s)\n", m_error.c_str());
+            }
+        } else {
+            std::printf("  (daemon no disponible: %s)\n", connect_error.c_str());
+        }
+
+        std::printf("\nCtrl-C para salir. Marca un falso positivo con:\n"
+                    "  homepulse --mark %s --event SEQ --correct ESTADO\n",
+                    options.view_log.c_str());
+        std::fflush(stdout);
+
+        // Espera interrumpible: una señal corta el nanosleep y sale del bucle.
+        timespec ts{static_cast<time_t>(refresh_ns / 1000000000ULL),
+                    static_cast<long>(refresh_ns % 1000000000ULL)};
+        ::nanosleep(&ts, nullptr);
+    }
+    std::printf("\n");
+    return 0;
+}
+
 void print_usage(std::FILE *out)
 {
     std::fprintf(out,
@@ -394,6 +528,8 @@ void print_usage(std::FILE *out)
                  "  --dump-log RUTA   Vuelca los eventos de un registro y sale.\n"
                  "  --mark RUTA --event SEQ --correct ESTADO\n"
                  "                    Marca un evento como falso positivo y sale.\n"
+                 "  --view RUTA       Vista viva: linea temporal + metricas del runtime.\n"
+                 "  --refresh-ms N    Refresco de la vista viva (def. 1000).\n"
                  "  --interval-ms N   Cadencia de captura en ms (100 = 10 Hz).\n"
                  "  --stress          Alimenta ventanas a maxima velocidad (estres del motor).\n"
                  "  --profile P       latency | balanced | throughput.\n"
@@ -445,6 +581,10 @@ int main(int argc, char **argv)
             options.mark_event = std::stoull(std::string(next("--event")));
         } else if (arg == "--correct") {
             options.mark_correct = next("--correct");
+        } else if (arg == "--view") {
+            options.view_log = next("--view");
+        } else if (arg == "--refresh-ms") {
+            options.refresh_ms = std::stod(std::string(next("--refresh-ms")));
         } else if (arg == "--interval-ms") {
             options.interval_ms = std::stod(std::string(next("--interval-ms")));
         } else if (arg == "--duration") {
@@ -484,6 +624,10 @@ int main(int argc, char **argv)
             return 2;
         }
         return mark_false_positive(options.mark_log, options.mark_event, options.mark_correct);
+    }
+    // Modo vista: interfaz viva de solo lectura, sin clasificar.
+    if (!options.view_log.empty()) {
+        return view_dashboard(options);
     }
 
     uint32_t stride = 1;

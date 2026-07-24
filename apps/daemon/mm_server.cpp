@@ -245,6 +245,11 @@ void Server::reply_metrics(int socket)
         reply.frames_failed = all.failed;
         reply.submit_overflow = all.rejected;
         reply.in_flight_now = engine_->pending();
+        // Tiempo total de NPU ocupada = suma de las inferencias (media x cuenta),
+        // para la ocupación; y el uptime desde que arrancó el servicio.
+        reply.busy_ns = static_cast<uint64_t>(all.inference.mean_ns() *
+                                              static_cast<double>(all.inference.count()));
+        reply.uptime_ns = monotonic_ns() - start_ns_;
     }
     ipc::send_message(socket, ipc::MessageType::MetricsReply, &reply, sizeof(reply), nullptr, 0,
                       ignored);
@@ -449,6 +454,7 @@ void Server::dispatch_loop()
 
 bool Server::run(std::string &error)
 {
+    start_ns_ = monotonic_ns(); // para el uptime de las métricas
     std::vector<std::string> errors;
     registry_.load_directory(options_.models_dir, errors);
     for (const std::string &e : errors) {
