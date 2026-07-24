@@ -1,0 +1,25 @@
+p5hrt soak de HomePulse - 3ab0e8e
+inicio 2026-07-23T22:51:39Z   fin 2026-07-24T00:29:40Z
+telemetria real 10 Hz, perfil latency, 10800 s
+
+=== resumen de homepulse ===
+=== resumen ===
+
+[5822.8s] estado=escaneo          inferencias=56361 (9.7/s)  ventanas_descartadas=0  muestras=56425
+  latencia (us)  captura->ventana p50=23  cola p50=31  inferencia p50=780  respuesta p50=21
+  extremo a extremo (muestra->resultado)  p50=877 us  p99=5283 us  max=29353 us
+  ocupacion NPU 0.80%  (telemetria lenta deja el Hailo casi libre; esperado)
+lecturas rotas de ventana: 0
+
+=== RSS del daemon (kB) ===
+muestras=97 primera=10228 min=10228 max=10228 ultima=10228 crecimiento=0 kB
+=== RSS de homepulse (kB) ===
+muestras=97 primera=3728 min=3728 max=6780 ultima=6780 crecimiento=3052 kB
+temperatura maxima: 65.9 C
+
+=== log del daemon ===
+p5hrtd: escuchando en /tmp/p5hrtd-hp-92Dh.sock, modelo /home/lkz/p5hrt/models/telemetry/telemetry.hef
+p5hrtd: sesion abierta para el cliente 1 con 2 slots y 1 en vuelo
+p5hrtd: el cliente pidio cerrar
+p5hrtd: cerrando la sesion del cliente 1
+p5hrtd: parada solicitada

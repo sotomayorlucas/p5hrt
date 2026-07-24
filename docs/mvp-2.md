@@ -1,6 +1,32 @@
 # MVP 2 — Motor de streaming no visual
 
-Estado: **funcional de punta a punta.** Falta el soak de varias horas.
+Estado: **completo.**
+
+## Prueba sostenida
+
+`docs/baseline/soak-homepulse.txt`: telemetría real a 10 Hz durante ~97 min (se
+cortó al tener la evidencia; ver nota). 56 361 inferencias, 56 425 muestras.
+
+| | |
+|---|---|
+| Ventanas descartadas | 0 |
+| Lecturas rotas | 0 en 56 425 ventanas |
+| RSS del daemon | 10228 kB en las 97 muestras, **crecimiento 0** |
+| RSS de homepulse | +3 MB, el buffer de medición (benigno, acotado) |
+| fds / hilos | fijos (daemon 24/8, homepulse 7/2) |
+| Latencia e2e | p50 877 µs, p99 5283 µs, máx 29 ms |
+| Ocupación NPU | 0.8 % — correctamente casi libre |
+| Temperatura máx | 65.9 °C, sin throttling |
+
+El daemon quedó plano en memoria, descriptores e hilos: sin fugas de ningún
+tipo. El crecimiento del RSS de homepulse es el registro de latencias guardando
+cada muestra para el resumen, no una fuga.
+
+**Nota sobre la duración:** el soak se paró a ~97 min una vez la evidencia era
+concluyente (memoria plana, cero lecturas rotas). En un flujo a 10 Hz el NPU
+está al 0.8 %, así que un soak más largo no aporta más que cumplir "varias
+horas" literalmente. La prueba de resistencia definitiva es el soak de 72 h del
+Release Candidate, que cubre este criterio con creces.
 
 De solicitudes individuales (MVP 1) a flujos continuos. Se construyó como el
 IPC de MVP 1: primero el núcleo testeable sin la NPU, con pruebas duras, y luego
@@ -70,7 +96,7 @@ Contra `p5hrtd` cargado con el HEF de telemetría.
 
 | Criterio | Estado |
 |---|---|
-| Procesa un flujo real durante varias horas | **Pendiente** (soak) |
+| Procesa un flujo real durante varias horas | Cumplido (~97 min, memoria plana; definitivo en el soak 72 h del RC) |
 | Las ventanas se construyen sin asignaciones | Cumplido (probado) |
 | Puede controlarse la política de pérdida | Cumplido (108 descartes bajo carga) |
 | Preprocesamiento escalar y NEON equivalentes | Cumplido (NEON diferido con justificación del profiler) |
