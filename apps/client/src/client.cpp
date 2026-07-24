@@ -207,20 +207,44 @@ bool Client::wait_completion(Completion &completion, int timeout_ms, uint32_t sp
         }
     }
     ipc::CompleteRing &ring = view_.complete_ring();
-    // Mismo protocolo StoreLoad que el daemon: anunciar, volver a mirar, y solo
-    // entonces dormir. Sin la segunda comprobacion, una finalizacion que llegue
-    // entre el sondeo y el anuncio se perderia.
-    ring.announce_waiting();
-    if (try_receive(completion)) {
+    // Plazo absoluto: los despertares espurios se reintentan hasta agotarlo, sin
+    // confundirse con un timeout. El eventfd puede acumular una cuenta obsoleta
+    // -una finalizacion cazada por el spin/try_receive no lo drena, pero el daemon
+    // sí lo pudo señalar en la carrera del anuncio-, y esa cuenta provoca un
+    // despertar inmediato sin dato. Devolver false ahí haría creer al que llama
+    // que el daemon no responde cuando está perfectamente vivo.
+    const uint64_t deadline_ns =
+        timeout_ms > 0 ? monotonic_ns() + static_cast<uint64_t>(timeout_ms) * 1000000ULL : 0;
+    for (;;) {
+        // Mismo protocolo StoreLoad que el daemon: anunciar, volver a mirar, y
+        // solo entonces dormir. La segunda comprobacion evita perder una
+        // finalizacion llegada entre el sondeo y el anuncio.
+        ring.announce_waiting();
+        if (try_receive(completion)) {
+            ring.cancel_waiting();
+            return true;
+        }
+        int remaining_ms = timeout_ms;
+        if (deadline_ns != 0) {
+            const uint64_t now = monotonic_ns();
+            if (now >= deadline_ns) {
+                ring.cancel_waiting();
+                return false; // timeout real
+            }
+            remaining_ms = static_cast<int>((deadline_ns - now) / 1000000ULL);
+            if (remaining_ms <= 0) {
+                remaining_ms = 1;
+            }
+        }
+        complete_notifier_.wait(remaining_ms); // despertar real o espurio
         ring.cancel_waiting();
-        return true;
+        if (try_receive(completion)) {
+            return true;
+        }
+        // Nada aún: fue un despertar espurio o una cuenta obsoleta; reintentar
+        // hasta el plazo. Como eventfd drena toda la cuenta de golpe, a lo sumo
+        // una iteracion espuria antes de volver a bloquear de verdad.
     }
-    const bool signalled = complete_notifier_.wait(timeout_ms);
-    ring.cancel_waiting();
-    if (!signalled) {
-        return try_receive(completion);
-    }
-    return try_receive(completion);
 }
 
 std::optional<Client::Metrics> Client::query_metrics(std::string &error)
