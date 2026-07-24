@@ -18,4 +18,6 @@ max_queue_depth = 4
 batch_size = 1
 default_priority = 3
 recommended_deadline_ms = 500
+scheduler_priority = 8
+scheduler_threshold = 1
 checksum = 14695278602440821669

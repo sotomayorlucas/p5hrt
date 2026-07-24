@@ -43,6 +43,13 @@ struct Manifest {
     uint32_t batch_size = 1;
     uint8_t default_priority = 5;
     uint64_t recommended_deadline_ns = 0; // 0 = sin plazo
+    // Scheduler de HailoRT (multimodelo). Protege el path latency-critico frente a
+    // modelos de fondo en la VDevice compartida: prioridad 0..31 (NORMAL=16; a
+    // mayor, antes lo despacha el round-robin), threshold = frames a batchear antes
+    // de despachar (amortiza el context-switch; 1 = despacha ya).
+    uint8_t scheduler_priority = 16;
+    uint32_t scheduler_threshold = 0;
+    uint32_t scheduler_timeout_ms = 0;
 
     // Integridad: FNV-1a de 64 bits del HEF. 0 = sin comprobar.
     uint64_t checksum = 0;

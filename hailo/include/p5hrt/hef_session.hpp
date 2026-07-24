@@ -52,6 +52,17 @@ struct SessionOptions {
     // en varias sesiones comparte la VDevice fisica, que es lo unico que el
     // Hailo permite: dos VDevices distintas no coexisten.
     std::string vdevice_group_id;
+    // Scheduler de HailoRT (solo con use_scheduler). Protege el path
+    // latency-critico frente a modelos de fondo en la VDevice compartida:
+    //  - priority 0..31 (NORMAL=16, MAX=31): a mayor, antes lo despacha el
+    //    round-robin. El clasificador va alto; la FFT de fondo, bajo.
+    //  - threshold: frames a acumular antes de despachar ese modelo. Batchear
+    //    amortiza el costoso cambio de contexto del NPU; 1 = despacha ya (baja
+    //    latencia), >1 = mas throughput y menos thrashing de contexto.
+    //  - timeout_ms: tope de espera para llenar el threshold.
+    uint8_t scheduler_priority = 16; // HAILO_SCHEDULER_PRIORITY_NORMAL
+    uint32_t scheduler_threshold = 0;
+    uint32_t scheduler_timeout_ms = 0;
     // nullptr: modo propietario, HefSession reserva sus buffers. Si se
     // proporciona, los bindings apuntan a estas arenas externas.
     const ExternalArenas *external = nullptr;

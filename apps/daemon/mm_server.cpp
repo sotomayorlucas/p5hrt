@@ -215,6 +215,11 @@ bool Server::open_session(int socket, const ipc::ReceivedMessage &message, std::
     model_options.external = &session->arenas;
     model_options.use_scheduler = true;   // multiples modelos en la VDevice compartida
     model_options.vdevice_group_id = group_id_;
+    // Prioridad/threshold del scheduler de HailoRT desde el manifiesto: es lo que
+    // protege al clasificador latency-critico del batching de la FFT de fondo.
+    model_options.scheduler_priority = manifest->scheduler_priority;
+    model_options.scheduler_threshold = manifest->scheduler_threshold;
+    model_options.scheduler_timeout_ms = manifest->scheduler_timeout_ms;
     {
         // Serializado: HailoRT no admite configurar dos modelos a la vez sobre
         // la VDevice compartida.

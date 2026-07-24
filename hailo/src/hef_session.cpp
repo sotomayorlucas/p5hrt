@@ -125,6 +125,21 @@ std::unique_ptr<HefSession> HefSession::create(const SessionOptions &options, st
     session->configured_ =
         std::make_unique<hailort::ConfiguredInferModel>(std::move(configured.release()));
 
+    // Configurar el scheduler de HailoRT por modelo (solo en multimodelo): la
+    // prioridad y el threshold son lo que protege el path latency-critico del
+    // batching/context-switch cuando varios modelos comparten la VDevice. Best
+    // effort: un fallo aqui degrada a comportamiento por defecto, no es fatal.
+    if (options.use_scheduler) {
+        session->configured_->set_scheduler_priority(options.scheduler_priority);
+        if (options.scheduler_threshold > 0) {
+            session->configured_->set_scheduler_threshold(options.scheduler_threshold);
+        }
+        if (options.scheduler_timeout_ms > 0) {
+            session->configured_->set_scheduler_timeout(
+                std::chrono::milliseconds(options.scheduler_timeout_ms));
+        }
+    }
+
     const size_t input_count = session->inputs_.size();
     const size_t output_count = session->outputs_.size();
     session->external_ = options.external != nullptr;

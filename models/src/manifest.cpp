@@ -165,6 +165,18 @@ bool parse_manifest(const std::string &text, Manifest &out, std::string &error,
             uint64_t ms = 0;
             ok = parse_u64(value, ms);
             out.recommended_deadline_ns = ms * 1'000'000ULL;
+        } else if (key == "scheduler_priority") {
+            uint64_t v = 0;
+            ok = parse_u64(value, v) && v <= 31; // HAILO_SCHEDULER_PRIORITY_MAX
+            out.scheduler_priority = static_cast<uint8_t>(v);
+        } else if (key == "scheduler_threshold") {
+            uint64_t v = 0;
+            ok = parse_u64(value, v);
+            out.scheduler_threshold = static_cast<uint32_t>(v);
+        } else if (key == "scheduler_timeout_ms") {
+            uint64_t v = 0;
+            ok = parse_u64(value, v);
+            out.scheduler_timeout_ms = static_cast<uint32_t>(v);
         } else if (key == "checksum") {
             ok = parse_u64(value, out.checksum);
         } else {

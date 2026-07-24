@@ -14,4 +14,6 @@ max_queue_depth = 8
 batch_size = 1
 default_priority = 5
 recommended_deadline_ms = 200
+scheduler_priority = 24
+scheduler_threshold = 1
 checksum = 0
