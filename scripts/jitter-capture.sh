@@ -26,8 +26,12 @@ run_load() {  # nombre  n_nucleos_de_carga
     taskset -c 2 "$CLIENT" --socket "$SOCK" --model telemetry-v1 --in-flight 1 \
         --frames "$FRAMES" --warmup 500 --spin-us 600 \
         --dump-latencies "/tmp/lat_${name}.txt" >/dev/null 2>&1
-    for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done
-    wait "${pids[@]}" 2>/dev/null
+    # Solo si hay burners: 'wait' sin argumentos esperaria a TODOS los hijos,
+    # incluido el daemon manual (que corre para siempre) -> deadlock.
+    if [ "${#pids[@]}" -gt 0 ]; then
+        for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done
+        wait "${pids[@]}" 2>/dev/null
+    fi
     sleep 1
     echo "  ${name}: $(wc -l < /tmp/lat_${name}.txt) latencias"
 }
