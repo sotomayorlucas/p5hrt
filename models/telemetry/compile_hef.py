@@ -41,9 +41,18 @@ def main():
         print(f"fallo la traduccion: {exc}", file=sys.stderr, flush=True)
         raise
 
-    # Calibración: ventanas normalizadas [0,1], NHWC (N, 64, 16, 1).
-    np.random.seed(0)
-    calib = np.random.rand(256, WINDOW, FEATURES, 1).astype(np.float32)
+    # Calibración: ventanas normalizadas [0,1] en NHWC (N, 64, 16, 1). Se usan
+    # las del entrenamiento (calib.npy) para que la escala de cuantización salga
+    # de datos reales del modelo, no de ruido. Si no está, se cae a ruido.
+    import os
+    calib_path = os.environ.get("CALIB", "calib.npy")
+    if os.path.exists(calib_path):
+        calib = np.load(calib_path).astype(np.float32)
+        print(f"calibracion desde {calib_path}: {calib.shape}", flush=True)
+    else:
+        np.random.seed(0)
+        calib = np.random.rand(256, WINDOW, FEATURES, 1).astype(np.float32)
+        print("calibracion aleatoria (sin calib.npy)", flush=True)
 
     # El nombre de la capa de entrada en la representación de Hailo es
     # <net>/input_layer1. Si cambiara, optimize fallaría con un mensaje claro.

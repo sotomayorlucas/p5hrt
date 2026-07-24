@@ -21,3 +21,11 @@ hailort.log
 # Artefactos del Dataflow Compiler
 *.log
 models/telemetry/*.har
+
+# Entrenamiento (capa offline)
+.venv/
+__pycache__/
+*.p5ds
+*.npy
+*.random-backup
+*.onnx.data
