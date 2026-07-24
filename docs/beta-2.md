@@ -1,8 +1,10 @@
 # Beta 2 — Optimización profunda
 
-Estado: **en curso.** Optimizar solo cuellos de botella demostrados. Cada
+Estado: **completo.** Optimizar solo cuellos de botella demostrados. Cada
 optimización lleva: hipótesis, benchmark anterior, cambio, benchmark posterior,
-efecto en precisión, efecto en p99, y decisión de conservar o revertir.
+efecto en precisión, efecto en p99, y decisión de conservar o revertir. Criterios
+de salida cumplidos (ver el final); el único cuello demostrado se arregló y el
+runtime mantiene su rendimiento en carga sostenida.
 
 La obsesión con el hardware, a la manera Naughty Dog: **medir primero**. No se
 toca NEON, ni layout, ni PGO, sin que el perfil lo justifique.
