@@ -35,7 +35,8 @@ fi
 
 # 2. Binarios. Deben estar compilados (build/) antes de instalar.
 for bin in apps/daemon/p5hrtd apps/homepulse/homepulse apps/client/p5hrt-bench-client \
-    apps/client/p5hrtctl tools/p5hrt-top/p5hrt-top tools/p5hrt-web/p5hrt-web; do
+    apps/client/p5hrtctl tools/p5hrt-top/p5hrt-top tools/p5hrt-web/p5hrt-web \
+    tools/cron-watch/cron-watch tools/fft-probe/fft-probe tools/classify-probe/classify-probe; do
     src="${build}/${bin}"
     if [ ! -x "${src}" ]; then
         echo "falta el binario ${src}. Compila primero: cmake --build build" >&2
@@ -61,12 +62,14 @@ chown -R "${user}:${user}" "${statedir}"
 install -m 0644 "${repo_root}/packaging/systemd/p5hrtd.service" "${unitdir}/"
 install -m 0644 "${repo_root}/packaging/systemd/homepulse.service" "${unitdir}/"
 install -m 0644 "${repo_root}/packaging/systemd/p5hrt-web.service" "${unitdir}/"
+install -m 0644 "${repo_root}/packaging/systemd/p5hrt-cron.service" "${unitdir}/"
 systemctl daemon-reload
 
 # 5. Habilitar para el arranque y lanzar ahora.
 systemctl enable --now p5hrtd.service
 systemctl enable --now homepulse.service
 systemctl enable --now p5hrt-web.service
+systemctl enable --now p5hrt-cron.service
 
 echo
 echo "Instalado. Estado:"

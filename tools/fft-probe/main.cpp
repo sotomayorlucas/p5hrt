@@ -103,6 +103,8 @@ int do_verify(HefSession &s, const Shape &sh)
     std::printf("== verificacion: senales en bins conocidos por la NPU\n");
     std::printf("   entrada %ux%u, %u bins, resolucion %.4f Hz/bin (ventana %.1f s)\n",
                 sh.W, sh.F, sh.BINS, sh.binHz, sh.W / SAMPLE_HZ);
+    std::printf("   frame in=%zu bytes, out=%zu bytes\n", s.input_bytes_per_frame(),
+                s.output_bytes_per_frame());
     std::vector<float> win(sh.W * sh.F, 0.0F);
     std::vector<float> mag(sh.BINS * sh.F, 0.0F);
     int ok = 0, total = 0;

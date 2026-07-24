@@ -1,0 +1,21 @@
+# Manifiesto de la FFT de ventana larga (deteccion de cron/GC) como modelo del
+# daemon. Lo sirve el mismo dueno del Hailo que homepulse; cron-watch lo consume
+# como cliente, asi que la FFT larga corre en la NPU ociosa multiplexada por el
+# scheduler -sin tomar el dispositivo de otro proceso-. Prioridad baja: es fondo.
+# Entrada 512x16 (51.2 s a 10 Hz) -> 48 canales (24 bins re/im de la banda baja).
+# El checksum lo rellena sign_manifest.py con el FNV-1a del HEF.
+id = fft-long
+hef = fft_long.hef
+architecture = HAILO8L
+version = 0.1.0
+input_shape = 512x16x1
+input_format = UINT8 NHWC
+input_bytes = 8192
+output_bytes = 768
+qp_scale = 0.003921
+qp_zp = 0
+max_queue_depth = 4
+batch_size = 1
+default_priority = 3
+recommended_deadline_ms = 500
+checksum = 14695278602440821669

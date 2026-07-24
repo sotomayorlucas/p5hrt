@@ -1,0 +1,31 @@
+[Unit]
+Description=cron-watch: detección de periodicidades de fondo (cron/GC) en la NPU ociosa
+After=p5hrtd.service
+Requires=p5hrtd.service
+
+[Service]
+Type=simple
+User=p5hrt
+Group=p5hrt
+
+# Comparte /var/lib/p5hrt con el daemon: ahí publica cron-detect.txt.
+StateDirectory=p5hrt
+
+# Cliente del daemon: la FFT larga corre en la NPU multiplexada con HomePulse,
+# sin tomar el dispositivo. Publica las periodicidades detectadas cada 5 s.
+ExecStart=/usr/bin/cron-watch --socket /run/p5hrt/p5hrtd.sock \
+    --status /var/lib/p5hrt/cron-detect.txt --update 5
+Restart=on-failure
+RestartSec=2
+
+# Endurecimiento (lee /proc para la telemetría; escribe solo en /var/lib/p5hrt).
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

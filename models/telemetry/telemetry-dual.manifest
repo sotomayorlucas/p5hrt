@@ -1,0 +1,21 @@
+# Manifiesto del clasificador DUAL (tiempo + espectro de la NPU) de HomePulse.
+# Injerto espectral (Beta 2): rama temporal (la conv actual) + rama espectral
+# (conv-DFT congelada -> Conv1x1+ReLU) concatenadas en un unico HEF, una pasada.
+# En la NPU: +7.3% sobre solo-tiempo y separa descarga/transferencia (mismo nivel,
+# distinta cadencia) perfecto. Drop-in de telemetry-v1: misma forma 64x16 -> 8.
+# El checksum lo rellena sign_manifest.py con el FNV-1a del HEF.
+id = telemetry-dual
+hef = telemetry_dual.hef
+architecture = HAILO8L
+version = 0.2.0
+input_shape = 64x16x1
+input_format = UINT8 NHWC
+input_bytes = 1024
+output_bytes = 8
+qp_scale = 0.003921
+qp_zp = 0
+max_queue_depth = 8
+batch_size = 1
+default_priority = 5
+recommended_deadline_ms = 200
+checksum = 3892785697803818213
