@@ -11,6 +11,7 @@
 
 #include "p5hrt/client.hpp"
 #include "p5hrt/clock.hpp"
+#include "p5hrt/persist/dataset.hpp"
 #include "p5hrt/persist/event_log.hpp"
 #include "p5hrt/preprocess/window_quantizer.hpp"
 #include "p5hrt/stats.hpp"
@@ -57,6 +58,9 @@ struct Options {
     std::string mark_correct;             // nombre del estado correcto
     std::string view_log;                 // si se da, muestra la vista viva y sale
     double refresh_ms = 1000.0;           // refresco de la vista viva
+    std::string record_path;              // si se da, captura datos etiquetados y sale
+    std::string record_label;             // etiqueta (estado) de la captura
+    std::string dataset_info;             // si se da, describe un dataset y sale
     double interval_ms = 100.0; // cadencia de captura (10 Hz por defecto)
     bool stress = false;        // captura tan rápido como se pueda
     Profile profile = Profile::Latency;
@@ -398,6 +402,107 @@ size_t load_corrections(const std::string &log_path, std::vector<persist::EventR
     return n;
 }
 
+// Captura ventanas de telemetría etiquetadas a un dataset, sin daemon ni
+// inferencia: es la herramienta para reunir datos de entrenamiento del modelo
+// real (capturar datos domésticos, etiquetar sesiones). El operador lanza la
+// actividad -compilar, descargar, reposo…- y graba unos minutos con esa
+// etiqueta. Reúne varias sesiones y luego entrena fuera de la Pi.
+int record_dataset(const Options &options)
+{
+    const int label = state_index(options.record_label);
+    if (label < 0) {
+        std::fprintf(stderr, "homepulse: etiqueta desconocida '%s'. Estados:",
+                     options.record_label.c_str());
+        for (uint32_t c = 0; c < kClasses; ++c) {
+            std::fprintf(stderr, " %.*s", static_cast<int>(kStateNames[c].size()),
+                         kStateNames[c].data());
+        }
+        std::fprintf(stderr, "\n");
+        return 2;
+    }
+
+    std::string error;
+    auto dataset =
+        persist::Dataset::create_or_append(options.record_path, kWindowSamples, kFeatures, kClasses, error);
+    if (!dataset) {
+        std::fprintf(stderr, "homepulse: no se pudo abrir el dataset: %s\n", error.c_str());
+        return 1;
+    }
+
+    std::signal(SIGINT, handle_signal);
+    std::signal(SIGTERM, handle_signal);
+
+    stream::SampleHistory history(kFeatures, kWindowSamples * 8);
+    stream::WindowSpec spec;
+    spec.count = kWindowSamples;
+    spec.stride = 1; // una ventana por muestra nueva: máximo de datos
+    stream::Windower windower(history, spec);
+
+    Shared shared;
+    shared.history = &history;
+    std::thread capture(capture_loop, std::cref(options), std::ref(shared));
+
+    std::printf("grabando '%s' en %s (%llu ventanas ya). Ctrl-C para parar.\n",
+                state_label(static_cast<uint32_t>(label)), options.record_path.c_str(),
+                static_cast<unsigned long long>(dataset->count()));
+
+    const uint64_t start_ns = monotonic_ns();
+    const uint64_t duration_ns = static_cast<uint64_t>(options.duration_s * 1e9);
+    uint64_t recorded = 0;
+    while (!g_stop.load(std::memory_order_acquire)) {
+        if (duration_ns > 0 && monotonic_ns() - start_ns >= duration_ns) {
+            break;
+        }
+        stream::WindowResult window;
+        if (!windower.try_build(window)) {
+            std::unique_lock<std::mutex> lock(shared.mutex);
+            shared.cv.wait_for(lock, std::chrono::milliseconds(200));
+            continue;
+        }
+        if (dataset->append(static_cast<uint32_t>(label), windower.tensor())) {
+            ++recorded;
+        }
+    }
+
+    g_stop.store(true, std::memory_order_release);
+    shared.cv.notify_all();
+    capture.join();
+    std::printf("grabadas %llu ventanas de '%s'. Total en el dataset: %llu.\n",
+                static_cast<unsigned long long>(recorded),
+                state_label(static_cast<uint32_t>(label)),
+                static_cast<unsigned long long>(dataset->count()));
+    return 0;
+}
+
+// Describe un dataset: forma, total y reparto por etiqueta. Ayuda a ver si el
+// entrenamiento tendrá clases equilibradas antes de gastar horas en él.
+int dataset_info(const std::string &path)
+{
+    std::string error;
+    auto ds = persist::Dataset::open_read(path, error);
+    if (!ds) {
+        std::fprintf(stderr, "homepulse: %s\n", error.c_str());
+        return 1;
+    }
+    std::vector<uint64_t> per_label(kClasses, 0);
+    std::vector<float> window(ds->window_floats());
+    for (uint64_t i = 0; i < ds->count(); ++i) {
+        uint32_t label = 0;
+        if (ds->read(i, label, window.data()) && label < kClasses) {
+            ++per_label[label];
+        }
+    }
+    std::printf("dataset %s\n", path.c_str());
+    std::printf("  ventana %ux%u, %u clases, %llu ejemplos\n", ds->window_samples(),
+                ds->feature_count(), ds->classes(), static_cast<unsigned long long>(ds->count()));
+    std::printf("  reparto por etiqueta:\n");
+    for (uint32_t c = 0; c < kClasses; ++c) {
+        std::printf("    %-15s %llu\n", state_label(c),
+                    static_cast<unsigned long long>(per_label[c]));
+    }
+    return 0;
+}
+
 // Vista viva de la interfaz de Beta 1: compone la línea temporal del registro de
 // eventos con las métricas del runtime del daemon. Es de solo lectura y fuera del
 // camino crítico: consume eventos ya procesados, no participa de la inferencia.
@@ -530,6 +635,10 @@ void print_usage(std::FILE *out)
                  "                    Marca un evento como falso positivo y sale.\n"
                  "  --view RUTA       Vista viva: linea temporal + metricas del runtime.\n"
                  "  --refresh-ms N    Refresco de la vista viva (def. 1000).\n"
+                 "  --record RUTA --label ESTADO\n"
+                 "                    Captura ventanas etiquetadas a un dataset y sale\n"
+                 "                    (con --duration; sin daemon). Datos de entrenamiento.\n"
+                 "  --dataset-info RUTA  Describe un dataset (forma y reparto) y sale.\n"
                  "  --interval-ms N   Cadencia de captura en ms (100 = 10 Hz).\n"
                  "  --stress          Alimenta ventanas a maxima velocidad (estres del motor).\n"
                  "  --profile P       latency | balanced | throughput.\n"
@@ -585,6 +694,12 @@ int main(int argc, char **argv)
             options.view_log = next("--view");
         } else if (arg == "--refresh-ms") {
             options.refresh_ms = std::stod(std::string(next("--refresh-ms")));
+        } else if (arg == "--record") {
+            options.record_path = next("--record");
+        } else if (arg == "--label") {
+            options.record_label = next("--label");
+        } else if (arg == "--dataset-info") {
+            options.dataset_info = next("--dataset-info");
         } else if (arg == "--interval-ms") {
             options.interval_ms = std::stod(std::string(next("--interval-ms")));
         } else if (arg == "--duration") {
@@ -628,6 +743,18 @@ int main(int argc, char **argv)
     // Modo vista: interfaz viva de solo lectura, sin clasificar.
     if (!options.view_log.empty()) {
         return view_dashboard(options);
+    }
+    // Modo información de dataset.
+    if (!options.dataset_info.empty()) {
+        return dataset_info(options.dataset_info);
+    }
+    // Modo grabación: captura datos de entrenamiento etiquetados, sin daemon.
+    if (!options.record_path.empty()) {
+        if (options.record_label.empty()) {
+            std::fprintf(stderr, "homepulse: --record requiere --label ESTADO\n");
+            return 2;
+        }
+        return record_dataset(options);
     }
 
     uint32_t stride = 1;

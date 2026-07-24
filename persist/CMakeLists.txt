@@ -1,5 +1,6 @@
 add_library(p5hrt_persist STATIC
-    src/event_log.cpp)
+    src/event_log.cpp
+    src/dataset.cpp)
 
 target_include_directories(p5hrt_persist PUBLIC include)
 target_link_libraries(p5hrt_persist PUBLIC p5hrt::core)

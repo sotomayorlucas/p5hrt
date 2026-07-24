@@ -121,6 +121,39 @@ Queda como remate (más adelante en Beta 1) el marcado interactivo desde la prop
 vista y las latencias por etapa; el contrato de datos -eventos + correcciones-
 y la composición con las métricas ya están.
 
+## 3. Modelo real: captura de datos (groundwork)
+
+El modelo es hoy de pesos aleatorios; para que la clasificación signifique algo
+hay que entrenarlo con datos reales. Primer paso, neutral y ya hecho: la
+**captura de datos de entrenamiento**.
+
+Módulo `persist::Dataset`: un fichero append-only de ventanas etiquetadas -a
+diferencia del registro de eventos, aquí nada se sobrescribe-. Guarda la ventana
+en crudo (float, antes de cuantizar) para que el entrenador normalice como
+quiera; cabecera con la forma (ventana, features, clases) que se valida al
+reabrir, para no mezclar formas.
+
+`homepulse --record DATASET --label ESTADO --duration N` graba ventanas
+etiquetadas sin daemon ni inferencia: el operador lanza la actividad (compilar,
+descargar, reposo…) y graba unos minutos con esa etiqueta; se acumulan varias
+sesiones en el mismo fichero. `homepulse --dataset-info DATASET` muestra la forma
+y el reparto por etiqueta, para ver si las clases quedan equilibradas antes de
+entrenar.
+
+Validado: `p5hrt-dataset-tests` (215 comprobaciones) -ida y vuelta, continuación
+al reabrir, rechazo de forma incompatible-. End-to-end
+(`scripts/homepulse-record-check.sh`): grabar dos etiquetas al mismo dataset
+(4687 ventanas) y contarlas con `dataset-info`.
+
+### Pendiente (decisión del operador)
+
+Falta el entrenamiento en sí: capturar sesiones reales con `--record`, entrenar
+fuera de la Pi, cuantizar, validar la pérdida de precisión, compilar a HEF y
+comparar offline/dispositivo. Requiere (a) capturar datos reales -para lo que la
+herramienta ya está- o (b) arrancar con un dataset sintético etiquetado por
+heurística para probar el flujo entrenar→cuantizar→HEF de punta a punta. Es una
+decisión del operador; la máquina de captura no la prejuzga.
+
 ## 5. Instalación con systemd
 
 Instalación funcional en una Pi limpia que sobrevive a un reinicio, sin
