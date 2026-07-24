@@ -44,8 +44,14 @@ struct SessionOptions {
     bool prefault = true;
     bool measure_hw_latency = false;
     // El planificador de HailoRT sobra con un solo modelo y anade una capa
-    // entre nosotros y el hardware justo donde queremos medir.
+    // entre nosotros y el hardware justo donde queremos medir. En multimodelo,
+    // en cambio, es lo que permite que varios modelos coexistan en la unica
+    // VDevice, asi que el daemon de MVP 3 lo activa.
     bool use_scheduler = false;
+    // Vacio: una VDevice unica (HAILO_UNIQUE_VDEVICE_GROUP_ID). Un mismo grupo
+    // en varias sesiones comparte la VDevice fisica, que es lo unico que el
+    // Hailo permite: dos VDevices distintas no coexisten.
+    std::string vdevice_group_id;
     // nullptr: modo propietario, HefSession reserva sus buffers. Si se
     // proporciona, los bindings apuntan a estas arenas externas.
     const ExternalArenas *external = nullptr;

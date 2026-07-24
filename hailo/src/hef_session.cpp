@@ -72,7 +72,8 @@ std::unique_ptr<HefSession> HefSession::create(const SessionOptions &options, st
     }
     params.scheduling_algorithm = options.use_scheduler ? HAILO_SCHEDULING_ALGORITHM_ROUND_ROBIN
                                                         : HAILO_SCHEDULING_ALGORITHM_NONE;
-    params.group_id = HAILO_UNIQUE_VDEVICE_GROUP_ID;
+    params.group_id = options.vdevice_group_id.empty() ? HAILO_UNIQUE_VDEVICE_GROUP_ID
+                                                       : options.vdevice_group_id.c_str();
 
     hailo_device_id_t device_id{};
     if (!options.device_id.empty()) {
