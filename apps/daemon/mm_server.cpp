@@ -295,7 +295,9 @@ void Server::reply_metrics(int socket)
         reply.frames_completed = all.completed;
         reply.frames_failed = all.failed;
         reply.submit_overflow = all.rejected;
-        reply.in_flight_now = engine_->pending();
+        reply.in_flight_now = engine_->in_flight();      // lanzados, sin terminar
+        reply.submit_queue_depth = engine_->pending();   // en cola, esperando turno
+        reply.complete_overflow = complete_overflow_;    // finalizaciones caidas
         // Tiempo total de NPU ocupada = suma de las inferencias (media x cuenta),
         // para la ocupación; y el uptime desde que arrancó el servicio.
         reply.busy_ns = static_cast<uint64_t>(all.inference.mean_ns() *
@@ -548,8 +550,9 @@ bool Server::run(std::string &error)
         ce.enqueue_ns = r.capture_ns;
         ce.submit_ns = r.submit_ns;
         ce.complete_ns = r.complete_ns;
-        if (session.view.complete_ring().push(ce) &&
-            session.view.complete_ring().should_wake_consumer()) {
+        if (!session.view.complete_ring().push(ce)) {
+            ++complete_overflow_; // el cliente no drena: la finalizacion se cae, se cuenta
+        } else if (session.view.complete_ring().should_wake_consumer()) {
             session.complete_notifier.signal();
         }
     });

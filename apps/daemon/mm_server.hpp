@@ -72,7 +72,8 @@ private:
     std::mutex id_mutex_;             // protege el asignador de ids
     std::vector<uint32_t> free_ids_;  // ids de sesiones cerradas, para reusar
     uint32_t next_new_id_ = 1;        // siguiente id nunca usado
-    uint64_t start_ns_ = 0; // marca de arranque, para el uptime de las métricas
+    uint64_t start_ns_ = 0;          // marca de arranque, para el uptime de las métricas
+    uint64_t complete_overflow_ = 0; // finalizaciones caidas (cliente no drena); bajo mutex_
 
     std::mutex clients_mutex_; // protege client_sockets_
     std::vector<int> client_sockets_;

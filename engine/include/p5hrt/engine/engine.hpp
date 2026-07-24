@@ -77,7 +77,8 @@ public:
     const TraceBuffer &traces() const { return traces_; }
     const MetricsTable &metrics() const { return metrics_; }
     const scheduler::Stats &scheduler_stats() const { return scheduler_.stats(); }
-    uint32_t pending() const { return scheduler_.pending(); }
+    uint32_t pending() const { return scheduler_.pending(); }    // en cola, sin lanzar
+    uint32_t in_flight() const { return scheduler_.in_flight(); } // lanzados, sin terminar
     uint32_t active_model() const { return active_model_; }
 
 private:

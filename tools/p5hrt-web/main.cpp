@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <charconv>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -26,6 +27,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -66,6 +68,75 @@ double read_temp_c()
     return static_cast<double>(milli) / 1000.0;
 }
 
+// Salud del sistema (no del daemon): carga, memoria y CPU%. El observador lee
+// /proc; está fuera del camino crítico. El CPU% necesita un delta entre ciclos,
+// así que arrastra el estado previo de /proc/stat.
+struct Sys {
+    double load1 = 0, load5 = 0, load15 = 0;
+    double mem_used = 0; // %
+    double cpu = 0;      // % ocupada
+};
+
+void read_loadavg(Sys &s)
+{
+    std::FILE *f = std::fopen("/proc/loadavg", "re");
+    if (f != nullptr) {
+        if (std::fscanf(f, "%lf %lf %lf", &s.load1, &s.load5, &s.load15) != 3) {
+            s.load1 = s.load5 = s.load15 = 0;
+        }
+        std::fclose(f);
+    }
+}
+
+void read_mem(Sys &s)
+{
+    std::FILE *f = std::fopen("/proc/meminfo", "re");
+    if (f == nullptr) {
+        return;
+    }
+    char line[128];
+    unsigned long total = 0, avail = 0;
+    while (std::fgets(line, sizeof(line), f) != nullptr) {
+        unsigned long v = 0;
+        if (std::sscanf(line, "MemTotal: %lu kB", &v) == 1) {
+            total = v;
+        } else if (std::sscanf(line, "MemAvailable: %lu kB", &v) == 1) {
+            avail = v;
+        }
+        if (total != 0 && avail != 0) {
+            break;
+        }
+    }
+    std::fclose(f);
+    if (total != 0) {
+        s.mem_used = 100.0 * (1.0 - static_cast<double>(avail) / static_cast<double>(total));
+    }
+}
+
+void read_cpu(Sys &s, unsigned long long &prev_total, unsigned long long &prev_idle)
+{
+    std::FILE *f = std::fopen("/proc/stat", "re");
+    if (f == nullptr) {
+        return;
+    }
+    unsigned long long u = 0, n = 0, sy = 0, id = 0, io = 0, ir = 0, so = 0, st = 0;
+    const int got = std::fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu %llu", &u, &n, &sy, &id,
+                                &io, &ir, &so, &st);
+    std::fclose(f);
+    if (got < 8) {
+        return;
+    }
+    const unsigned long long idle = id + io;
+    const unsigned long long total = u + n + sy + id + io + ir + so + st;
+    if (prev_total != 0 && total > prev_total) {
+        const unsigned long long dt = total - prev_total;
+        const unsigned long long di = idle - prev_idle;
+        s.cpu = 100.0 * static_cast<double>(dt - di) / static_cast<double>(dt);
+    }
+    prev_total = total;
+    prev_idle = idle;
+}
+
 bool send_all(int fd, const char *data, size_t len)
 {
     size_t sent = 0;
@@ -82,7 +153,8 @@ bool send_str(int fd, std::string_view s) { return send_all(fd, s.data(), s.size
 
 // Snapshot -> JSON. state/flags van como índices; el nombre y color viven en el JS.
 std::string build_json(bool connected, const Client::Metrics *m, persist::EventLog *log,
-                       const persist::EventRecord *events, size_t n, double temp)
+                       const persist::EventRecord *events, size_t n, double temp, const Sys &sys,
+                       const std::vector<Client::Trace> *traces)
 {
     std::string j;
     j.reserve(2048);
@@ -116,6 +188,20 @@ std::string build_json(bool connected, const Client::Metrics *m, persist::EventL
             static_cast<unsigned long long>(m->submit_overflow + m->complete_overflow));
     }
     add("\"temp\":%.1f,", temp);
+    add("\"sys\":{\"load1\":%.2f,\"load5\":%.2f,\"load15\":%.2f,\"mem\":%.1f,\"cpu\":%.1f},",
+        sys.load1, sys.load5, sys.load15, sys.mem_used, sys.cpu);
+
+    // Trazas recientes: [queue_us, inference_us, total_us] por solicitud.
+    j += "\"traces\":[";
+    if (traces != nullptr) {
+        auto us = [](uint64_t ns) { return static_cast<double>(ns) / 1000.0; };
+        for (size_t i = 0; i < traces->size(); ++i) {
+            const Client::Trace &t = (*traces)[i];
+            add("%s[%.0f,%.0f,%.0f]", i ? "," : "", us(t.queue_ns), us(t.inference_ns),
+                us(t.total_ns));
+        }
+    }
+    j += "],";
 
     // HomePulse.
     if (log != nullptr && n > 0) {
@@ -141,67 +227,113 @@ const char *kHtml = R"HTML(<!doctype html><html lang="es"><head><meta charset="u
 :root{--bg:#0e1116;--card:#171b22;--fg:#e6edf3;--dim:#8b949e;--line:#30363d;
 --g:#3fb950;--y:#d29922;--r:#f85149;--c:#39c5cf;--b:#58a6ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
-font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
-header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;
-border-bottom:1px solid var(--line)}h1{font-size:16px;margin:0;letter-spacing:1px}
-#status{font-size:12px}.on{color:var(--g)}.off{color:var(--r)}
-.wrap{padding:16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));max-width:1100px;margin:0 auto}
+font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;-webkit-font-smoothing:antialiased}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:16px;margin:0;letter-spacing:1px}
+.opts{display:flex;gap:8px;align-items:center;font-size:12px}
+.opts button,.opts select{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+.opts button.active{border-color:var(--c);color:var(--c)}
+#status{font-size:12px;display:inline-flex;align-items:center;gap:6px}
+#status::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.on{color:var(--g)}.off{color:var(--r)}
+.wrap{padding:16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));max-width:1120px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
-.card h2{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);font-weight:600}
-.big{font-size:28px;font-weight:700}.unit{font-size:13px;color:var(--dim);margin-left:4px}
-.sub{font-size:12px;color:var(--dim);margin-top:4px}
-.full{grid-column:1/-1}.bar{height:10px;background:#0d1117;border-radius:5px;overflow:hidden;margin-top:8px}
-.bar>i{display:block;height:100%;background:var(--c);width:0}
-canvas{width:100%;height:180px;display:block}
-#tl{display:flex;gap:2px;flex-wrap:wrap;margin-top:8px}#tl>i{width:12px;height:18px;border-radius:2px}
-.st{font-size:24px;font-weight:700}.leg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:8px}
-.leg span{display:inline-flex;align-items:center;gap:4px}.leg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.card h2{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}.unit{font-size:13px;color:var(--dim);margin-left:4px}
+.sub{font-size:12px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums}
+.full{grid-column:1/-1}.half{grid-column:span 2}
+.bar{height:9px;background:#0d1117;border-radius:5px;overflow:hidden;margin-top:6px}
+.bar>i{display:block;height:100%;width:0;transition:width .4s ease,background .4s ease}
+.rows>div{display:flex;justify-content:space-between;margin:6px 0 2px;font-size:12px}
+canvas{width:100%;display:block}#chart{height:190px}#scatter{height:150px}
+.tabs{display:flex;gap:4px}.tabs button{background:none;border:1px solid var(--line);color:var(--dim);border-radius:5px;padding:2px 8px;font:inherit;font-size:11px;cursor:pointer}
+.tabs button.active{border-color:var(--c);color:var(--c)}
+#tl{display:flex;gap:2px;flex-wrap:wrap;margin-top:8px}#tl>i{width:11px;height:18px;border-radius:2px}
+#dist{display:flex;height:16px;border-radius:4px;overflow:hidden;margin-top:10px;background:#0d1117}#dist>i{height:100%}
+.st{font-size:24px;font-weight:700}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:10px}
+.leg span{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.leg i{width:10px;height:10px;border-radius:2px;display:inline-block}.leg b{color:var(--fg)}
 </style></head><body>
-<header><h1>P5HRT — panel</h1><div id="status" class="off">desconectado</div></header>
+<header><h1>P5HRT &mdash; panel</h1>
+<div class="opts"><button id="pause">&#10073;&#10073; pausa</button>
+<label>refresco <select id="rate"><option value="250">250ms</option><option value="500" selected>500ms</option><option value="1000">1s</option><option value="2000">2s</option></select></label>
+<span id="status" class="off">desconectado</span></div></header>
 <div class="wrap">
-<div class="card"><h2>throughput</h2><div><span id="fps" class="big">–</span><span class="unit">fps</span></div></div>
-<div class="card"><h2>ocupación NPU</h2><div><span id="npu" class="big">–</span><span class="unit">%</span></div><div class="bar"><i id="npubar"></i></div></div>
-<div class="card"><h2>temp SoC</h2><div><span id="temp" class="big">–</span><span class="unit">°C</span></div></div>
-<div class="card"><h2>RSS daemon</h2><div><span id="rss" class="big">–</span><span class="unit">MB</span></div></div>
-<div class="card full"><h2>latencia e2e (µs) — p50 / p90 / p99</h2><canvas id="chart"></canvas>
-<div class="leg"><span><i style="background:var(--g)"></i>p50 <b id="lp50">–</b></span><span><i style="background:var(--y)"></i>p90 <b id="lp90">–</b></span><span><i style="background:var(--r)"></i>p99 <b id="lp99">–</b></span><span>max <b id="lmax">–</b></span><span>NPU p50/p99 <b id="lnpu">–</b></span></div></div>
-<div class="card full"><h2>contadores</h2><div class="sub" id="cnt">–</div></div>
-<div class="card full"><h2>HomePulse</h2><div class="st" id="hpstate">–</div><div class="sub" id="hpconf"></div>
-<div id="tl"></div><div class="leg" id="hpleg"></div></div>
+<div class="card"><h2>throughput</h2><div><span id="fps" class="big">&ndash;</span><span class="unit">fps</span></div></div>
+<div class="card"><h2>ocupaci&oacute;n NPU</h2><div><span id="npu" class="big">&ndash;</span><span class="unit">%</span></div><div class="bar"><i id="npubar"></i></div></div>
+<div class="card"><h2>temp SoC</h2><div><span id="temp" class="big">&ndash;</span><span class="unit">&deg;C</span></div></div>
+<div class="card"><h2>RSS daemon</h2><div><span id="rss" class="big">&ndash;</span><span class="unit">MB</span></div></div>
+<div class="card half"><h2>salud del sistema</h2>
+<div class="rows"><div><span>CPU</span><b id="cpu">&ndash;</b></div></div><div class="bar"><i id="cpubar"></i></div>
+<div class="rows"><div><span>memoria</span><b id="mem">&ndash;</b></div></div><div class="bar"><i id="membar"></i></div>
+<div class="sub" id="load">carga &ndash;</div></div>
+<div class="card half"><h2>latencia por solicitud (&micro;s, recientes)</h2><canvas id="scatter"></canvas>
+<div class="leg"><span><i style="background:var(--g)"></i>cola</span><span><i style="background:var(--b)"></i>inferencia (NPU)</span><span>punto = total</span></div></div>
+<div class="card full"><h2><span id="chartTitle">latencia e2e (&micro;s)</span>
+<span class="tabs"><button data-m="lat" class="active">latencia</button><button data-m="fps">throughput</button><button data-m="npu">NPU</button><button data-m="temp">temp</button></span></h2>
+<canvas id="chart"></canvas>
+<div class="leg" id="chartLeg"></div></div>
+<div class="card full"><h2>contadores</h2><div class="sub" id="cnt">&ndash;</div></div>
+<div class="card full"><h2>HomePulse</h2><div class="st" id="hpstate">&ndash;</div><div class="sub" id="hpconf"></div>
+<div id="dist"></div><div id="tl"></div><div class="leg" id="hpleg"></div></div>
 </div>
 <script>
 const NAMES=["reposo","compilacion","descarga","actualizacion","transferencia","escaneo","carga_intensiva","desconocido"];
 const COL=["#3fb950","#d29922","#39c5cf","#58a6ff","#bc8cff","#ff7b72","#f85149","#6e7681"];
-const hist={p50:[],p90:[],p99:[]},MAX=120;
+const MAX=120,hist={p50:[],p90:[],p99:[],fps:[],npu:[],temp:[]};let traces=[],metric="lat",paused=false,last=null;
 const $=id=>document.getElementById(id);
-function drawChart(){const c=$("chart"),dpr=devicePixelRatio||1;const w=c.clientWidth,h=c.clientHeight;
-c.width=w*dpr;c.height=h*dpr;const x=c.getContext("2d");x.scale(dpr,dpr);x.clearRect(0,0,w,h);
-let mx=1;for(const k of["p50","p90","p99"])for(const v of hist[k])if(v>mx)mx=v;mx*=1.1;
-x.strokeStyle="#30363d";x.lineWidth=1;for(let i=0;i<=4;i++){const yy=h*i/4;x.beginPath();x.moveTo(0,yy);x.lineTo(w,yy);x.stroke();
-x.fillStyle="#8b949e";x.font="10px monospace";x.fillText(Math.round(mx*(1-i/4)),2,yy+10);}
-const cols={p50:"#3fb950",p90:"#d29922",p99:"#f85149"};
-for(const k of["p50","p90","p99"]){const a=hist[k];if(a.length<2)continue;x.strokeStyle=cols[k];x.lineWidth=1.5;x.beginPath();
-a.forEach((v,i)=>{const px=w*i/(MAX-1),py=h-(v/mx)*h;i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();}}
 function push(a,v){a.push(v);if(a.length>MAX)a.shift();}
-const es=new EventSource("/events");
-es.onmessage=e=>{const d=JSON.parse(e.data);
+function grid(x,w,h,mx,unit){x.strokeStyle="#232a33";x.lineWidth=1;x.fillStyle="#8b949e";x.font="10px ui-monospace,monospace";
+for(let i=0;i<=4;i++){const yy=Math.round(h*i/4)+.5;x.beginPath();x.moveTo(28,yy);x.lineTo(w,yy);x.stroke();x.fillText(fmt(mx*(1-i/4))+unit,2,yy+11);}}
+function fmt(v){return v>=1000?(v/1000).toFixed(1)+"k":Math.round(v);}
+function ctx(id){const c=$(id),dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*dpr;c.height=h*dpr;const x=c.getContext("2d");x.scale(dpr,dpr);x.clearRect(0,0,w,h);return[x,w,h];}
+function line(x,w,h,a,mx,col){if(a.length<2)return;const step=(w-28)/(MAX-1);
+x.beginPath();a.forEach((v,i)=>{const px=28+(i+(MAX-a.length))*step,py=h-(v/mx)*h;i?x.lineTo(px,py):x.moveTo(px,py);});
+x.lineTo(28+(MAX-1)*step,h);x.lineTo(28+(MAX-a.length)*step,h);x.closePath();const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,col+"22");g.addColorStop(1,col+"00");x.fillStyle=g;x.fill();
+x.strokeStyle=col;x.lineWidth=1.6;x.beginPath();a.forEach((v,i)=>{const px=28+(i+(MAX-a.length))*step,py=h-(v/mx)*h;i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();
+const lx=28+(MAX-1)*step,ly=h-(a[a.length-1]/mx)*h;x.fillStyle=col;x.beginPath();x.arc(lx,ly,2.5,0,7);x.fill();}
+function drawChart(){const[x,w,h]=ctx("chart");let series,cols,unit="",title;
+if(metric=="lat"){series=[hist.p50,hist.p90,hist.p99];cols=["#3fb950","#d29922","#f85149"];title="latencia e2e (&micro;s)";
+$("chartLeg").innerHTML='<span><i style="background:var(--g)"></i>p50</span><span><i style="background:var(--y)"></i>p90</span><span><i style="background:var(--r)"></i>p99</span>';}
+else if(metric=="fps"){series=[hist.fps];cols=["#39c5cf"];title="throughput (fps)";$("chartLeg").innerHTML="";}
+else if(metric=="npu"){series=[hist.npu.map(v=>v*100)];cols=["#bc8cff"];unit="%";title="ocupaci&oacute;n NPU (%)";$("chartLeg").innerHTML="";}
+else{series=[hist.temp];cols=["#ff7b72"];unit="&deg;";title="temperatura (&deg;C)";$("chartLeg").innerHTML="";}
+$("chartTitle").innerHTML=title;let mx=1;for(const s of series)for(const v of s)if(v>mx)mx=v;mx*=1.15;
+grid(x,w,h,mx,unit=="%"?"":"" );series.forEach((s,i)=>line(x,w,h,s,mx,cols[i]));}
+function drawScatter(){const[x,w,h]=ctx("scatter");if(!traces.length){return;}let mx=1;for(const t of traces)if(t[2]>mx)mx=t[2];mx*=1.15;
+grid(x,w,h,mx,"");const step=(w-28)/Math.max(traces.length-1,1);
+traces.forEach((t,i)=>{const px=28+i*step;
+// barra apilada cola+inferencia
+const yq=h-(t[0]/mx)*h,yi=h-((t[0]+t[1])/mx)*h;x.strokeStyle="#3fb95088";x.beginPath();x.moveTo(px,h);x.lineTo(px,yq);x.stroke();
+x.strokeStyle="#58a6ff88";x.beginPath();x.moveTo(px,yq);x.lineTo(px,yi);x.stroke();
+const yt=h-(t[2]/mx)*h,c=t[2]>2000?"#f85149":t[2]>800?"#d29922":"#3fb950";x.fillStyle=c;x.beginPath();x.arc(px,yt,2,0,7);x.fill();});}
+function render(d){
 $("status").textContent=d.connected?"conectado":"daemon desconectado";$("status").className=d.connected?"on":"off";
+$("temp").textContent=d.temp?d.temp.toFixed(1):"&ndash;";
+if(d.sys){$("cpu").textContent=d.sys.cpu.toFixed(0)+"%";$("cpubar").style.width=d.sys.cpu+"%";$("cpubar").style.background=d.sys.cpu>85?"#f85149":d.sys.cpu>60?"#d29922":"#39c5cf";
+$("mem").textContent=d.sys.mem.toFixed(0)+"%";$("membar").style.width=d.sys.mem+"%";$("membar").style.background=d.sys.mem>85?"#f85149":"#39c5cf";
+$("load").textContent=`carga  ${d.sys.load1.toFixed(2)} / ${d.sys.load5.toFixed(2)} / ${d.sys.load15.toFixed(2)}  (1/5/15 min)`;}
 if(d.connected){$("fps").textContent=Math.round(d.fps);const np=Math.round(d.npu*100);$("npu").textContent=np;
 $("npubar").style.width=np+"%";$("npubar").style.background=np>95?"#f85149":np>75?"#d29922":"#39c5cf";
 $("rss").textContent=(d.rss_kb/1024).toFixed(1);
-$("lp50").textContent=d.lat.p50;$("lp90").textContent=d.lat.p90;$("lp99").textContent=d.lat.p99;$("lmax").textContent=d.lat.max;
-$("lnpu").textContent=d.lat.npu_p50+"/"+d.lat.npu_p99;
-const c=d.cnt;$("cnt").textContent=`clientes ${c.clients}  sesiones ${c.sessions}  en vuelo ${c.in_flight}  cola ${c.queue}  ·  enviadas ${c.submitted}  completadas ${c.completed}  fallidas ${c.failed}  overflow ${c.overflow}`;
-push(hist.p50,d.lat.p50);push(hist.p90,d.lat.p90);push(hist.p99,d.lat.p99);drawChart();}
-$("temp").textContent=d.temp?d.temp.toFixed(1):"–";
+const c=d.cnt;$("cnt").textContent=`clientes ${c.clients}  &middot;  sesiones ${c.sessions}  &middot;  en vuelo ${c.in_flight}  &middot;  cola ${c.queue}  &middot;  enviadas ${c.submitted}  &middot;  completadas ${c.completed}  &middot;  fallidas ${c.failed}  &middot;  overflow ${c.overflow}`;
+push(hist.p50,d.lat.p50);push(hist.p90,d.lat.p90);push(hist.p99,d.lat.p99);push(hist.fps,d.fps);push(hist.npu,d.npu);push(hist.temp,d.temp);
+traces=d.traces||[];drawChart();drawScatter();}
 if(d.hp){const s=d.hp.state;$("hpstate").textContent=NAMES[s]||"?";$("hpstate").style.color=COL[s]||"#6e7681";
-$("hpconf").textContent=`confianza ${d.hp.conf.toFixed(2)}${d.hp.low?" (baja)":""}  ·  ${d.hp.total} eventos`;
+$("hpconf").textContent=`confianza ${d.hp.conf.toFixed(2)}${d.hp.low?" (baja)":""}  &middot;  ${d.hp.total} eventos`;
+const cnt=new Array(8).fill(0);for(const[st]of d.hp.tl)cnt[st]++;const tot=d.hp.tl.length||1;
+$("dist").innerHTML=cnt.map((n,i)=>n?`<i style="background:${COL[i]};width:${100*n/tot}%" title="${NAMES[i]} ${(100*n/tot).toFixed(0)}%"></i>`:"").join("");
 const tl=$("tl");tl.innerHTML="";for(const[st,fl]of d.hp.tl){const i=document.createElement("i");i.style.background=COL[st]||"#6e7681";
-i.title=(NAMES[st]||"?")+(fl&8?" (corregido)":fl&1?" (transición)":"");tl.appendChild(i);}
-$("hpleg").innerHTML=NAMES.map((n,i)=>`<span><i style="background:${COL[i]}"></i>${n}</span>`).join("");}
-else{$("hpstate").textContent="sin registro";}};
-es.onerror=()=>{$("status").textContent="reconectando…";$("status").className="off";};
-addEventListener("resize",drawChart);
+i.title=(NAMES[st]||"?")+(fl&8?" (corregido)":fl&1?" (transici&oacute;n)":"");tl.appendChild(i);}
+$("hpleg").innerHTML=NAMES.map((n,i)=>`<span><i style="background:${COL[i]}"></i>${n}</span>`).join("");}else{$("hpstate").textContent="sin registro";}}
+let es;function connect(ms){if(es)es.close();es=new EventSource("/events?interval="+ms);
+es.onmessage=e=>{last=JSON.parse(e.data);if(!paused)render(last);};
+es.onerror=()=>{$("status").textContent="reconectando&hellip;";$("status").className="off";};}
+$("pause").onclick=()=>{paused=!paused;$("pause").classList.toggle("active",paused);$("pause").innerHTML=paused?"&#9654; reanudar":"&#10073;&#10073; pausa";if(!paused&&last)render(last);};
+$("rate").onchange=e=>connect(e.target.value);
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));b.classList.add("active");metric=b.dataset.m;if(last)drawChart();});
+addEventListener("resize",()=>{drawChart();drawScatter();});connect(500);
 </script></body></html>)HTML";
 
 // `opt` se recibe por valor: los hilos van desprendidos (detached) y pueden
@@ -234,10 +366,18 @@ void handle_connection(int fd, Options opt)
         ::close(fd);
         return;
     }
-    if (path != "/events") {
+    if (path.rfind("/events", 0) != 0) { // acepta /events y /events?interval=N
         send_str(fd, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         ::close(fd);
         return;
+    }
+    // El cliente puede pedir su cadencia con ?interval=N (ms, acotado).
+    if (const size_t q = path.find("interval="); q != std::string_view::npos) {
+        int v = 0;
+        std::from_chars(path.data() + q + 9, path.data() + path.size(), v);
+        if (v >= 100 && v <= 5000) {
+            opt.interval_ms = v;
+        }
     }
 
     // SSE: cabecera y luego un JSON por intervalo hasta que el cliente se vaya.
@@ -249,6 +389,7 @@ void handle_connection(int fd, Options opt)
     std::string log_err;
     auto log = persist::EventLog::open_readonly(opt.log_path, log_err);
     std::vector<persist::EventRecord> events(48);
+    unsigned long long prev_cpu_total = 0, prev_cpu_idle = 0;
 
     while (!g_stop.load(std::memory_order_acquire)) {
         std::string error;
@@ -256,10 +397,13 @@ void handle_connection(int fd, Options opt)
             connected = client.connect(opt.socket_path, error);
         }
         std::optional<Client::Metrics> metrics;
+        std::optional<std::vector<Client::Trace>> traces;
         if (connected) {
             metrics = client.query_metrics(error);
             if (!metrics) {
                 connected = false;
+            } else {
+                traces = client.query_traces(error);
             }
         }
         if (!log) {
@@ -267,8 +411,14 @@ void handle_connection(int fd, Options opt)
         }
         size_t n = log ? log->read_recent(events.data(), events.size()) : 0;
 
+        Sys sys;
+        read_loadavg(sys);
+        read_mem(sys);
+        read_cpu(sys, prev_cpu_total, prev_cpu_idle);
+
         std::string json = build_json(connected, metrics ? &*metrics : nullptr, log.get(),
-                                      events.data(), n, read_temp_c());
+                                      events.data(), n, read_temp_c(), sys,
+                                      traces ? &*traces : nullptr);
         std::string frame = "data: " + json + "\n\n";
         if (!send_str(fd, frame)) {
             break; // el navegador cerró
@@ -361,7 +511,14 @@ int main(int argc, char **argv)
             }
             continue;
         }
-        std::thread(handle_connection, conn, opt).detach(); // opt copiado al hilo
+        // opt copiado al hilo. Si el sistema no puede crear el hilo (limite de
+        // hilos/recursos), se cierra la conexion y se sigue sirviendo, en vez de
+        // dejar escapar la excepcion y abortar todo el servidor.
+        try {
+            std::thread(handle_connection, conn, opt).detach();
+        } catch (const std::system_error &) {
+            ::close(conn);
+        }
     }
     ::close(g_listen_fd);
     return 0;
