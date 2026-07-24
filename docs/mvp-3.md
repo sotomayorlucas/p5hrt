@@ -1,7 +1,7 @@
 # MVP 3 — Runtime multimodelo
 
-Estado: **piezas de lógica pura construidas y probadas; falta la integración con
-el daemon**, que necesita el dispositivo.
+Estado: **daemon multicliente funcional.** Falta el benchmark multimodelo y
+exponer las trazas por `p5hrtctl`.
 
 Como en MVP 1 y 2, primero lo testeable sin el Hailo. MVP 3 tiene cuatro
 bloques device-independent, ya hechos —incluido el despachador que los compone,
@@ -69,33 +69,57 @@ prueba de integración valida las tres piezas juntas, sin el dispositivo:
 
 85 comprobaciones, cero asignaciones en régimen.
 
-## Lo que falta: integración con el daemon real
+## El daemon multicliente (`apps/mmdaemon`, `p5hrtd-mm`)
 
-La lógica de arbitraje ya está y validada; falta darle un cuerpo real. Necesita
-el dispositivo y es el cambio grande. El daemon de MVP 1 atiende a un cliente en
-línea; MVP 3 requiere:
+El cuerpo real que da vida a las piezas anteriores. Varios clientes
+concurrentes, cada uno con su sesión (segmento y modelo), atendidos por un único
+despachador central que usa el `Engine` para arbitrar y enruta cada resultado a
+su cliente. Un hilo de control por cliente; un hilo de despacho.
 
-- Un `Backend` real: adaptador de `HefSession` a la interfaz del despachador,
-  con `run_async` por debajo. Es lo único con dispositivo que le queda al
-  despachador.
-- Cargar un registro de modelos al arranque (varios HEF).
-- Aceptar varios clientes concurrentes (bucle de aceptación con varias
-  conexiones, no en línea), cada uno con su segmento de memoria compartida,
-  todos alimentando el `Engine`.
-- Exponer `TraceBuffer` y `MetricsTable` por `p5hrtctl`.
-- Un benchmark multimodelo reproducible.
+- **`HailoBackend`** adapta un `HefSession` a la interfaz `Backend` del
+  despachador: envuelve `run_async` y expone finalizaciones por `poll`.
+- Los modelos **comparten la VDevice** (mismo `group_id`) y el planificador de
+  HailoRT reparte el hardware. Se midió en el dispositivo que dos VDevices
+  distintas no coexisten; compartirla es la única vía.
+- La creación de `HefSession` se serializa: HailoRT no admite configurar dos
+  modelos a la vez.
 
-Mejor hacerlo con el Hailo libre y con calma, no compitiendo con un soak.
+Validado en el dispositivo: dos clientes concurrentes sobre el modelo de
+telemetría completan 800 inferencias cada uno, 0 fallos, huella de salida
+idéntica a la ejecución directa byte a byte, ~1025 fps cada uno (2050 agregados).
+
+Primera versión con **un trabajo en vuelo por sesión** (slot 0, cuya binding
+apunta a la arena del cliente). El rebinding por solicitud para varios en vuelo
+es una optimización de Beta 2.
+
+### Tres bugs cazados en el dispositivo
+
+- Un `log_line` accedía a la sesión tras moverla al mapa: puntero nulo.
+- El cliente no despertaba al daemon en el envío (el despacho no anunciaba
+  espera en el anillo): caía en el timeout de 50 ms, 20 fps. Con el protocolo de
+  espera, 1025 fps.
+- Los ids de sesión colisionaban, asignados fuera del cerrojo: el segundo
+  cliente sobrescribía la sesión del primero. Asignación atómica.
+
+## Lo que falta
+
+- **Demostrar el arbitraje en el daemon real**: prioridad con efecto medible y
+  aislamiento de cliente lento, ahora validados solo con el mock del `Engine`.
+- **Exponer `TraceBuffer` y `MetricsTable` por `p5hrtctl`** (métricas por cliente
+  y modelo, seguir una muestra).
+- **Benchmark multimodelo reproducible** y soak multimodelo.
+- Consolidar `p5hrtd` y `p5hrtd-mm` en un solo daemon (el multicliente subsume al
+  de un modelo).
 
 ## Criterio de salida
 
 | Criterio | Estado |
 |---|---|
-| Dos o más clientes ejecutan modelos concurrentemente | Pendiente (daemon) |
-| Un cliente lento no bloquea a los demás | Lógica lista (cuota); falta integrar |
-| Las prioridades tienen efecto medible | Lógica lista; falta integrar |
-| El scheduler evita starvation | Lógica lista (envejecimiento); falta integrar |
-| El cambio de carga no crece las colas sin límite | Lógica lista (colas acotadas); falta integrar |
+| Dos o más clientes ejecutan modelos concurrentemente | Cumplido (daemon, validado en dispositivo) |
+| Un cliente lento no bloquea a los demás | Lógica lista; falta demostrar en el daemon |
+| Las prioridades tienen efecto medible | Lógica lista; falta demostrar en el daemon |
+| El scheduler evita starvation | Lógica lista; falta demostrar en el daemon |
+| El cambio de carga no crece las colas sin límite | Lógica lista (colas acotadas) |
 | Una prueba prolongada no muestra crecimiento de memoria | Pendiente (soak multimodelo) |
-| Cada muestra puede seguirse de la captura al resultado | Lógica lista (trace); falta integrar |
+| Cada muestra puede seguirse de la captura al resultado | Lógica lista; falta exponer por p5hrtctl |
 | Benchmark multimodelo reproducible | Pendiente |

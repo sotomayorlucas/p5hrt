@@ -14,7 +14,7 @@ cada etapa tiene un criterio de salida medible.
 
 **MVP 2 funcional.** Motor de streaming no visual de punta a punta: telemetría
 de `/proc` → ventanas → cuantización → clasificación en el Hailo, con `homepulse`
-como aplicación de referencia. MVP 2 completo.
+como aplicación de referencia. MVP 2 completo. MVP 3: daemon multicliente funcional (p5hrtd-mm).
 
 - Plataforma congelada: `docs/platform/` — ver `docs/etapa-0.md`.
 - Laboratorio de rendimiento: `docs/mvp-0.md`.
