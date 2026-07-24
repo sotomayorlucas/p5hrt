@@ -78,11 +78,21 @@ vuelta** (el daemon termina → el cliente despierta y lee). El core del daemon
 nunca fue la fuente del tail; el tail es la **latencia de despertar del cliente**,
 en el core no aislado. La hipótesis queda **refutada por los datos**.
 
-**Decisión: revertir.** El aislamiento del core del daemon no ataca el cuello de
-botella demostrado y no da mejora medible; añade complejidad de arranque sin
-justificación (roadmap: "toda optimización dudosa fue eliminada"). Se restaura el
-`cmdline.txt` y se reinicia. Queda como nota: sin `CONFIG_NO_HZ_FULL`, la
-Pi no ofrece aislamiento tickless; `isolcpus` solo no compra nada aquí.
+**Matiz medido tras revertir.** Al quitar el aislamiento se ve que `isolcpus` SÍ
+estabilizaba el `max` del propio daemon: con aislamiento, daemon max ~700–940 us;
+sin él, daemon max **1.8–5.1 ms** (el hilo de despacho se preempta en un core
+compartido). Es decir, el aislamiento no era inútil: reducía el tail del lado del
+daemon. Pero ese tail (a) no era el cuello de botella demostrado -el tail e2e es
+del lado del cliente, que arregla el spin-, y (b) es irrelevante para el duty
+cycle de HomePulse (10 Hz, presupuesto 100 ms): un pico de 5 ms cada varios miles
+de tramas no se nota.
+
+**Decisión: revertir.** Para el producto (HomePulse 10 Hz) el aislamiento no se
+justifica: no ataca el cuello demostrado, y su beneficio real (estabilizar el max
+del daemon) no importa a 10 Hz. Además es solo parcial: sin `CONFIG_NO_HZ_FULL`
+la Pi no da aislamiento tickless. Se restaura `cmdline.txt` y se reinicia. Queda
+**documentado y disponible** por si un despliegue futuro con exigencia de latencia
+o throughput lo necesita (ahí `isolcpus` + spin serían complementarios).
 
 ## Experimento 2 — Spin adaptativo en la espera del cliente (ACEPTADO)
 
@@ -116,5 +126,42 @@ de salida sigue estable). El `max` sigue ruidoso (evento raro, 1/5000, mezcla de
 picos del propio daemon y tramas cuya inferencia supera la ventana de spin);
 irrelevante para el duty cycle de 10 Hz.
 
-**Decisión: conservar.** 600 us es el punto dulce. Es la única optimización que
-ataca el cuello de botella demostrado y lo hace de forma medible.
+**Generaliza al régimen de throughput.** A in-flight 3 (pipeline lleno) el spin
+también baja el p99 e2e ~30 % (3020 → 2200 us) con igual throughput; nunca
+perjudica. **Decisión: conservar.** 600 us es el punto dulce. Es la optimización
+que ataca el cuello de botella demostrado y lo hace de forma medible.
+
+## Experimento 3 — LTO en builds de release (ACEPTADO como higiene)
+
+**Hipótesis.** La optimización de todo el programa (inlining entre módulos)
+recorta unos µs del camino de host.
+
+**Cambio.** `CMAKE_INTERPROCEDURAL_OPTIMIZATION` en Release/RelWithDebInfo (off
+con sanitizers y en Debug).
+
+**Benchmark posterior** (in-flight 1, spin 600, 15000 tramas):
+
+```
+        e2e_p50  e2e_p95  e2e_p99   fps    binario
+sin LTO   443      497      550    2190    4.94 MB
+con LTO   440      492      535    2216    3.58 MB
+```
+
+**Efecto en p99/p50:** marginal (~3 us, ~1 % fps) -esperable: el host son ~11 us,
+no es el cuello-. **Efecto en precisión:** ninguno (ctest 11/11 sigue verde; LTO
+no destapó UB). **Beneficio real:** binario **28 % más pequeño**, sin riesgo ni
+cambios de código. **Decisión: conservar** como higiene de release, no como
+optimización de latencia.
+
+## Caracterización del sistema (lo que el perfil enseñó)
+
+- **La NPU es el techo de throughput:** ~2200 inf/s con este modelo, y se satura
+  ya con 1 trabajo en vuelo (round-trip ~440 us ≈ 1/2270 fps). Subir el in-flight
+  añade latencia, no throughput.
+- **El host es despreciable** (~11 us): por eso NEON, PGO, precálculo de
+  cuantización y huge pages se **descartan sin probar** -optimizarían un tramo que
+  no está en el camino caliente-. El roadmap manda optimizar solo cuellos
+  demostrados; el host no lo es.
+- **El `max` residual es ruido de planificador no-RT:** picos de ms ocasionales
+  que ni el spin ni `isolcpus` (parcial, sin `nohz_full`) eliminan del todo en un
+  kernel no de tiempo real. Irrelevante para 10 Hz; se documenta, no se persigue.

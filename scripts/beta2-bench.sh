@@ -21,8 +21,8 @@ REPS="${REPS:-3}"
 DAEMON_CPU="${DAEMON_CPU:-3}"
 CLIENT_CPU="${CLIENT_CPU:-2}"
 
-DAEMON=./build/apps/daemon/p5hrtd
-CLIENT=./build/apps/client/p5hrt-bench-client
+DAEMON=./${BUILD:-build}/apps/daemon/p5hrtd
+CLIENT=./${BUILD:-build}/apps/client/p5hrt-bench-client
 SOCK=/tmp/p5hrt-beta2.sock
 
 gov_path=/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
