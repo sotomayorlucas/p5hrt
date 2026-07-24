@@ -1,0 +1,17 @@
+# Segundo clasificador de telemetria (misma arquitectura, otros pesos), para el
+# benchmark multimodelo de MVP 3.
+id = telemetry-b
+hef = telemetry-b.hef
+architecture = HAILO8L
+version = 0.1.0
+input_shape = 64x16x1
+input_format = UINT8 NHWC
+input_bytes = 1024
+output_bytes = 8
+qp_scale = 0.003921
+qp_zp = 0
+max_queue_depth = 8
+batch_size = 1
+default_priority = 5
+recommended_deadline_ms = 200
+checksum = 0

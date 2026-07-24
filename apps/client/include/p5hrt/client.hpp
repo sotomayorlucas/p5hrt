@@ -98,7 +98,19 @@ public:
     // Despierta al daemon si estaba dormido. Se llama tras uno o varios submit.
     void notify_daemon();
 
+    struct Trace {
+        uint64_t request_id = 0;
+        uint32_t client_id = 0;
+        uint32_t model_id = 0;
+        uint32_t priority = 0;
+        int32_t status = 0;
+        uint64_t queue_ns = 0;
+        uint64_t inference_ns = 0;
+        uint64_t total_ns = 0;
+    };
+
     std::optional<Metrics> query_metrics(std::string &error);
+    std::optional<std::vector<Trace>> query_traces(std::string &error);
 
     void close();
 

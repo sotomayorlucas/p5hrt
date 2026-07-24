@@ -51,6 +51,7 @@ private:
                       uint32_t *out_id);
     void close_session(uint32_t id);
     void reply_metrics(int socket);
+    void reply_traces(int socket);
 
     ServerOptions options_;
     models::Registry registry_;

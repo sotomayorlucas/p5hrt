@@ -1,0 +1,19 @@
+p5hrt benchmark multimodelo - 589083d-dirty
+modelos: telemetry-b.manifest telemetry.manifest 
+
+=== 1. multimodelo: dos clientes, dos modelos, concurrentes ===
+  telemetry-v1: 613.2 fps, huella 76d62c5d0c73bfca
+  telemetry-b : 614.4 fps, huella 005c90fca71fb862
+  (huellas distintas = modelos distintos; cada una estable en todas las tramas)
+
+=== 2. prioridad: 4 clientes, tope global 2 ===
+  cliente A (prioridad 9): 677.3 fps
+  cliente B (prioridad 9): 656.0 fps
+  cliente C (prioridad 2): 477.8 fps
+  cliente D (prioridad 2): 525.3 fps
+  (prioridad alta -> mas throughput; la baja no cae a cero: sin starvation)
+
+=== 3. aislamiento: un cliente rapido y uno lento ===
+  rapido solo:            1881.0 fps
+  rapido con lento (91.2 fps) al lado: 1857.9 fps
+  (el cliente lento no arrastra al rapido)

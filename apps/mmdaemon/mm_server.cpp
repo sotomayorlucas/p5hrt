@@ -246,6 +246,33 @@ void Server::reply_metrics(int socket)
                       ignored);
 }
 
+void Server::reply_traces(int socket)
+{
+    ipc::TraceReplyPayload reply{};
+    std::vector<TraceRecord> recent(48);
+    size_t n = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        n = engine_->traces().recent(recent.data(), recent.size());
+    }
+    reply.count = static_cast<uint32_t>(n);
+    for (size_t i = 0; i < n; ++i) {
+        const TraceRecord &r = recent[i];
+        ipc::WireTrace &w = reply.traces[i];
+        w.request_id = r.request_id;
+        w.client_id = r.client_id;
+        w.model_id = r.model_id;
+        w.priority = r.priority;
+        w.status = r.status;
+        w.queue_ns = r.queue_ns();
+        w.inference_ns = r.inference_ns();
+        w.total_ns = r.total_ns();
+    }
+    std::string ignored;
+    ipc::send_message(socket, ipc::MessageType::TraceReply, &reply, sizeof(reply), nullptr, 0,
+                      ignored);
+}
+
 void Server::serve_client(int socket)
 {
     uint32_t my_session = 0;
@@ -280,6 +307,9 @@ void Server::serve_client(int socket)
         }
         case ipc::MessageType::Metrics:
             reply_metrics(socket);
+            break;
+        case ipc::MessageType::TraceQuery:
+            reply_traces(socket);
             break;
         case ipc::MessageType::Close:
             closing = true;

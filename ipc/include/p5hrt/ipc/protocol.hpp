@@ -33,6 +33,8 @@ enum class MessageType : uint16_t {
     MetricsReply = 6,
     Close = 7,
     Error = 8,
+    TraceQuery = 9,   // pedir las trazas recientes
+    TraceReply = 10,  // respuesta con las trazas
 };
 
 struct MessageHeader {
@@ -115,6 +117,25 @@ struct MetricsReplyPayload {
 struct ErrorPayload {
     int32_t code;
     char message[252];
+};
+
+// Traza de una solicitud tal como viaja al inspector: sus etapas ya calculadas,
+// para seguir una muestra de la captura al resultado.
+struct WireTrace {
+    uint64_t request_id;
+    uint32_t client_id;
+    uint32_t model_id;
+    uint32_t priority;
+    int32_t status;
+    uint64_t queue_ns;     // llegada -> planificada
+    uint64_t inference_ns; // lanzada -> fin
+    uint64_t total_ns;     // captura -> fin
+};
+
+struct TraceReplyPayload {
+    uint32_t count;
+    uint32_t reserved;
+    WireTrace traces[48]; // las más recientes; 48 * 44 < 4096
 };
 
 struct ReceivedMessage {

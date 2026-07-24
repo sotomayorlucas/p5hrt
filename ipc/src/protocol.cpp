@@ -62,6 +62,10 @@ const char *message_type_name(MessageType type)
         return "Close";
     case MessageType::Error:
         return "Error";
+    case MessageType::TraceQuery:
+        return "TraceQuery";
+    case MessageType::TraceReply:
+        return "TraceReply";
     }
     return "desconocido";
 }

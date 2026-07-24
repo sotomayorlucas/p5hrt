@@ -229,4 +229,37 @@ std::optional<Client::Metrics> Client::query_metrics(std::string &error)
     return metrics;
 }
 
+std::optional<std::vector<Client::Trace>> Client::query_traces(std::string &error)
+{
+    if (!ipc::send_message(socket_, ipc::MessageType::TraceQuery, nullptr, 0, nullptr, 0, error)) {
+        return std::nullopt;
+    }
+    ipc::ReceivedMessage message;
+    if (ipc::receive_message(socket_, message, error) != ipc::ReceiveResult::Ok) {
+        return std::nullopt;
+    }
+    const auto *reply = message.as<ipc::TraceReplyPayload>();
+    if (reply == nullptr) {
+        message.close_fds();
+        error = "TraceReply malformado";
+        return std::nullopt;
+    }
+    std::vector<Trace> traces;
+    const uint32_t count = reply->count < 48 ? reply->count : 48;
+    for (uint32_t i = 0; i < count; ++i) {
+        Trace t;
+        t.request_id = reply->traces[i].request_id;
+        t.client_id = reply->traces[i].client_id;
+        t.model_id = reply->traces[i].model_id;
+        t.priority = reply->traces[i].priority;
+        t.status = reply->traces[i].status;
+        t.queue_ns = reply->traces[i].queue_ns;
+        t.inference_ns = reply->traces[i].inference_ns;
+        t.total_ns = reply->traces[i].total_ns;
+        traces.push_back(t);
+    }
+    message.close_fds();
+    return traces;
+}
+
 } // namespace p5hrt

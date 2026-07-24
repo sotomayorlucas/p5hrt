@@ -16,6 +16,7 @@ Uso: p5hrtctl [--socket RUTA] ORDEN
 Ordenes:
   info       Modelo cargado y limites de la sesion.
   metrics    Contadores del runtime.
+  traces     Trazas recientes: sigue cada muestra de la captura al resultado.
 
   --socket RUTA   Socket de control (/run/p5hrt/p5hrtd.sock).
 )";
@@ -67,6 +68,29 @@ int do_metrics(p5hrt::Client &client)
     return 0;
 }
 
+int do_traces(p5hrt::Client &client)
+{
+    std::string error;
+    auto traces = client.query_traces(error);
+    if (!traces) {
+        std::fprintf(stderr, "p5hrtctl: %s\n", error.c_str());
+        return 1;
+    }
+    if (traces->empty()) {
+        std::printf("(sin trazas todavia)\n");
+        return 0;
+    }
+    std::printf("%-12s %-8s %-7s %-4s  %8s %10s %10s\n", "solicitud", "cliente", "modelo",
+                "pri", "cola_us", "inf_us", "total_us");
+    for (const p5hrt::Client::Trace &t : *traces) {
+        std::printf("%-12llu %-8u %-7u %-4u  %8llu %10llu %10llu%s\n",
+                    (unsigned long long)t.request_id, t.client_id, t.model_id, t.priority,
+                    (unsigned long long)(t.queue_ns / 1000), (unsigned long long)(t.inference_ns / 1000),
+                    (unsigned long long)(t.total_ns / 1000), t.status == 0 ? "" : "  [ERROR]");
+    }
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -112,6 +136,9 @@ int main(int argc, char **argv)
     }
     if (command == "metrics") {
         return do_metrics(client);
+    }
+    if (command == "traces") {
+        return do_traces(client);
     }
     std::fprintf(stderr, "p5hrtctl: orden desconocida '%s'\n", command.c_str());
     print_usage(std::cerr);
