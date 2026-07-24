@@ -1,0 +1,11 @@
+== beta2-bench [baseline-preisolation]  frames=5000 warmup=1000 in-flight=1 reps=3
+   governor=performance  daemon_cpu=3 client_cpu=2  isolated=[]
+  rep 1  fps=2123.9
+     latencia e2e (us)  p50 449.1  p90 491.8  p95 517.4  p99 835.2  max 5947.9
+     latencia daemon    p50 438.2  p99 643.4  (encolado -> fin)
+  rep 2  fps=2134.7
+     latencia e2e (us)  p50 449.5  p90 495.6  p95 520.8  p99 638.1  max 5626.3
+     latencia daemon    p50 438.6  p99 565.5  (encolado -> fin)
+  rep 3  fps=2129.8
+     latencia e2e (us)  p50 448.9  p90 489.9  p95 510.0  p99 637.6  max 6084.5
+     latencia daemon    p50 438.0  p99 542.5  (encolado -> fin)
