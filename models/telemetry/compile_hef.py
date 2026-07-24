@@ -11,13 +11,17 @@ aplicación normaliza cada feature a ese rango antes de cuantizar. Eso fija la
 escala de cuantización de la entrada del HEF.
 """
 
+import os
 import sys
 
 import numpy as np
 
 import sys as _sys
-WINDOW = 64
-FEATURES = 16
+# Forma de entrada configurable por entorno: 64x16 para el clasificador, pero la
+# conv-DFT de ventana larga (deteccion de cron/GC) usa 512x16. Por defecto, lo de
+# siempre, para no tocar a los que ya llaman a este script.
+WINDOW = int(os.environ.get("WINDOW", "64"))
+FEATURES = int(os.environ.get("FEATURES", "16"))
 NET = _sys.argv[1] if len(_sys.argv) > 1 else "telemetry"
 ONNX = _sys.argv[2] if len(_sys.argv) > 2 else "telemetry.onnx"
 HEF = _sys.argv[3] if len(_sys.argv) > 3 else "telemetry.hef"
