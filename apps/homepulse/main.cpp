@@ -868,13 +868,17 @@ int main(int argc, char **argv)
     spec.stride = stride;
     stream::Windower windower(history, spec);
 
-    preprocess::QuantizeParams quant;
-    quant.qp_scale = client->model().input_qp_scale;
-    quant.qp_zp = client->model().input_qp_zp;
-    quant.limvals_min = client->model().input_limvals_min;
-    quant.limvals_max = client->model().input_limvals_max;
-    preprocess::WindowQuantizer quantizer(kFeatures, quant);
-    quantizer.set_normalization(std::array<float, kFeatures>{}.data(), kFeatureScale.data());
+    auto build_quant = [](const Client &c) {
+        preprocess::QuantizeParams qp;
+        qp.qp_scale = c.model().input_qp_scale;
+        qp.qp_zp = c.model().input_qp_zp;
+        qp.limvals_min = c.model().input_limvals_min;
+        qp.limvals_max = c.model().input_limvals_max;
+        return qp;
+    };
+    preprocess::QuantizeParams quant = build_quant(*client);
+    auto quantizer = std::make_unique<preprocess::WindowQuantizer>(kFeatures, quant);
+    quantizer->set_normalization(std::array<float, kFeatures>{}.data(), kFeatureScale.data());
 
     Shared shared;
     shared.history = &history;
@@ -950,6 +954,7 @@ int main(int argc, char **argv)
                      options.drift_factor > 0.0 ? "on" : "off");
     }
 
+    int exit_code = 0; // != 0 si morimos sin runtime, para que systemd reinicie
     while (!g_stop.load(std::memory_order_acquire)) {
         if (duration_ns > 0 && monotonic_ns() - start_ns >= duration_ns) {
             break;
@@ -965,7 +970,7 @@ int main(int argc, char **argv)
 
         // Cuantizar la ventana directamente en la arena de entrada del cliente.
         const uint64_t prep_start = monotonic_ns();
-        quantizer.quantize(windower.tensor(), client->input_buffer(0), kWindowSamples);
+        quantizer->quantize(windower.tensor(), client->input_buffer(0), kWindowSamples);
         const uint64_t enqueue_ns = monotonic_ns();
 
         stats.sample_age.add(window.built_at_ns - window.newest_sample_ns);
@@ -986,6 +991,11 @@ int main(int argc, char **argv)
         if (!got) {
             std::fprintf(stderr, "homepulse: el daemon no respondio a tiempo (frame malo)\n");
             monitor.ingest_bad();
+            // Descartar una finalizacion tardia del frame que expiro, para que no
+            // se atribuya al siguiente (se reescribe el slot 0 en la proxima vuelta).
+            Client::Completion stale;
+            while (client->try_receive(stale)) {
+            }
         } else if (completion.ok()) {
             monitor.ingest_ok(completion.complete_ns - completion.submit_ns);
             const int cls = argmax_u8(client->output_buffer(0), kClasses);
@@ -1058,15 +1068,22 @@ int main(int argc, char **argv)
             if (!nc) {
                 std::fprintf(stderr, "homepulse: fallback a %s fallo tras reintentos: %s\n",
                              options.fallback_model.c_str(), swerr.c_str());
-                break; // sin runtime que servir; salir limpio
-            }
-            if (nc->model().input_qp_scale != quant.qp_scale) {
-                std::fprintf(stderr,
-                             "homepulse: aviso: qp del fallback %.5f != %.5f (v1/dual deberian coincidir)\n",
-                             static_cast<double>(nc->model().input_qp_scale),
-                             static_cast<double>(quant.qp_scale));
+                exit_code = 2; // sin runtime -> salir con error (systemd Restart=on-failure)
+                break;
             }
             client = std::move(nc);
+            // Reconstruir el cuantizador si el qp del fallback difiere (v1 y dual
+            // coinciden, pero un fallback arbitrario podria no): usar un qp erroneo
+            // clasificaria en silencio con basura.
+            preprocess::QuantizeParams nq = build_quant(*client);
+            if (nq.qp_scale != quant.qp_scale || nq.qp_zp != quant.qp_zp ||
+                nq.limvals_min != quant.limvals_min || nq.limvals_max != quant.limvals_max) {
+                std::fprintf(stderr, "homepulse: qp del fallback distinto; reconstruyendo cuantizador\n");
+                quant = nq;
+                quantizer = std::make_unique<preprocess::WindowQuantizer>(kFeatures, quant);
+                quantizer->set_normalization(std::array<float, kFeatures>{}.data(),
+                                             kFeatureScale.data());
+            }
             current_model = options.fallback_model;
             ++model_switches;
             monitor.reset_after_switch();
@@ -1091,5 +1108,5 @@ int main(int argc, char **argv)
     print_status(monotonic_ns(), start_ns, current_class, inferences, windower.windows_skipped(),
                  shared.appended.load(std::memory_order_relaxed), stats, busy_ns);
     std::printf("lecturas rotas de ventana: %" PRIu64 "\n", windower.torn_reads());
-    return 0;
+    return exit_code;
 }

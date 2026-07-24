@@ -37,9 +37,16 @@ GOV_ORIG="$(cat "$GOV_PATH" 2>/dev/null || echo unknown)"
 
 cleanup() {
     trap - EXIT INT TERM
+    # El dry-run no toca nada: no ejecutar efectos privilegiados de teardown.
+    [ "$DRY_RUN" = 1 ] && return
     echo ">>> teardown: matando stressors, parando daemon privado, restaurando stack..."
     reap_kids
-    [ -n "$DPID" ] && kill "$DPID" 2>/dev/null && wait "$DPID" 2>/dev/null
+    if [ -n "$DPID" ]; then
+        kill "$DPID" 2>/dev/null
+        for _ in $(seq 1 30); do kill -0 "$DPID" 2>/dev/null || break; sleep 0.1; done
+        kill -9 "$DPID" 2>/dev/null # si sigue vivo, no colgar el teardown
+        wait "$DPID" 2>/dev/null
+    fi
     rm -f "$SOCK"
     [ "$GOV_ORIG" != unknown ] && echo "$GOV_ORIG" | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null 2>&1
     sudo systemctl start p5hrtd 2>/dev/null; sleep 1
@@ -55,7 +62,7 @@ SCENARIOS=(
     "+dual1|s_dual1|+1 cliente dual in-flight 2"
     "+dual3|s_dual3|+3 clientes dual (cola profunda)"
     "+cpu2|s_cpu2|+2 cores quemando (0,1; critico libre)"
-    "+cpu4|s_cpu4|+4 cores quemando (incl. el del critico)"
+    "+cpu3|s_cpu3|+3 cores quemando (0,1,2 incl critico; despacho libre)"
     "+mixed|s_mixed|fft + dual + 2 cores CPU"
 )
 
@@ -95,7 +102,7 @@ commit="$(git rev-parse --short HEAD 2>/dev/null || echo '?')"
 base_p99=""
 for sc in "${SCENARIOS[@]}"; do
     name="${sc%%|*}"; rest="${sc#*|}"; fn="${rest%%|*}"
-    best_p99=1e18; row_p50=0; row_max=0; row_dev=0; row_fps=0; row_failed=0; row_temp=0
+    best_p99=1e18; row_p50=NA; row_max=NA; row_dev=NA; row_fps=NA; row_temp=NA; cell_failed=0; got_valid=0
     for rep in $(seq 1 "$REPS"); do
         KIDS=()
         "$fn"                       # arranca stressors de la celda
@@ -119,14 +126,22 @@ except Exception:
 PY
 )
         [ "$p99" = NA ] && continue
+        got_valid=1
+        # sumar los fallos de TODAS las reps (no enmascarar los de las reps no elegidas)
+        case "$failed" in '' | *[!0-9]*) : ;; *) cell_failed=$((cell_failed + failed)) ;; esac
         if awk "BEGIN{exit !($p99 < $best_p99)}"; then
-            best_p99="$p99"; row_p50="$p50"; row_max="$mx"; row_dev="$devp99"; row_fps="$fps"; row_failed="$failed"; row_temp="$temp"
+            best_p99="$p99"; row_p50="$p50"; row_max="$mx"; row_dev="$devp99"; row_fps="$fps"; row_temp="$temp"
         fi
     done
+    if [ "$got_valid" = 0 ]; then
+        echo "  WARN: escenario $name sin rep valida (todas NA)" >&2
+        printf "%-9s %8s %8s %8s %8s %8s %6s %6s %6s\n" "$name" NA NA NA NA NA "$cell_failed" NA NA | tee -a "$TSV"
+        continue
+    fi
     [ -z "$base_p99" ] && base_p99="$best_p99"
     infl="$(awk "BEGIN{printf \"%.2f\", $best_p99/$base_p99}")"
     printf "%-9s %8s %8s %8s %8s %8s %6s %6s %5sx\n" \
-        "$name" "$row_p50" "$best_p99" "$row_max" "$row_dev" "$row_fps" "$row_failed" "$row_temp" "$infl" | tee -a "$TSV"
+        "$name" "$row_p50" "$best_p99" "$row_max" "$row_dev" "$row_fps" "$cell_failed" "$row_temp" "$infl" | tee -a "$TSV"
 done
 
 echo

@@ -17,6 +17,10 @@
 #include "p5hrt/clock.hpp"
 #include "p5hrt/sysread.hpp"
 
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -209,11 +213,20 @@ std::string resolve_unit(int pid)
     std::string path = line.substr(colons + 2);
     const auto slash = path.rfind('/');
     std::string leaf = slash == std::string::npos ? path : path.substr(slash + 1);
-    if (leaf.size() > 8 && (leaf.rfind(".service") == leaf.size() - 8 ||
-                            leaf.rfind(".scope") == leaf.size() - 6)) {
-        return leaf;
+    const bool named = leaf.size() > 8 && (leaf.rfind(".service") == leaf.size() - 8 ||
+                                           leaf.rfind(".scope") == leaf.size() - 6);
+    if (!named) {
+        return ""; // no es una unidad nombrable dedicada
     }
-    return ""; // no es una unidad nombrable dedicada
+    // Charset estricto de nombre de unidad systemd: rechazar cualquier byte raro
+    // (defensa en profundidad, aunque el actuador ya no use shell).
+    for (char c : leaf) {
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' || c == '_' ||
+              c == '@' || c == ':' || c == '\\')) {
+            return "";
+        }
+    }
+    return leaf;
 }
 
 struct Throttle {
@@ -244,10 +257,29 @@ void audit(const char *fmt, ...)
 
 bool run_systemctl(const std::string &unit, const std::string &quota)
 {
+    // NUNCA por shell: el nombre de unidad viene de /proc/<pid>/cgroup, que NO es
+    // de confianza (un proceso puede crear un cgroup-hoja con metacaracteres). Se
+    // ejecuta con execvp + argv, asi ningun shell interpreta los argumentos.
     // quota vacio => soltar (CPUQuota=). --runtime => no persiste (fail-open).
-    std::string cmd = "systemctl set-property --runtime " + unit + " CPUQuota=" + quota +
-                      " >/dev/null 2>&1";
-    return std::system(cmd.c_str()) == 0;
+    const std::string prop = "CPUQuota=" + quota;
+    const pid_t pid = ::fork();
+    if (pid < 0) {
+        return false;
+    }
+    if (pid == 0) {
+        const int devnull = ::open("/dev/null", O_WRONLY);
+        if (devnull >= 0) {
+            ::dup2(devnull, 1);
+            ::dup2(devnull, 2);
+        }
+        const char *argv[] = {"systemctl", "set-property", "--runtime", unit.c_str(),
+                              prop.c_str(), nullptr};
+        ::execvp("systemctl", const_cast<char *const *>(argv));
+        ::_exit(127);
+    }
+    int status = 0;
+    ::waitpid(pid, &status, 0);
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
 } // namespace
@@ -280,6 +312,15 @@ int main(int argc, char **argv)
                         "  Por defecto DRY-RUN (advisor): solo logea. --apply actua (cgroup CPUQuota).\n");
             return 0;
         }
+    }
+
+    // Suelo/techo de quota (salvaguarda documentada): recortar la rafaga, nunca
+    // congelar el proceso ni pedir una cuota absurda.
+    if (cfg.quota_pct < 20.0) {
+        cfg.quota_pct = 20.0;
+    }
+    if (cfg.quota_pct > 100.0) {
+        cfg.quota_pct = 100.0;
     }
 
     std::signal(SIGINT, on_signal);
@@ -347,9 +388,18 @@ int main(int argc, char **argv)
                 continue;
             }
             auto &sr = pids[pid];
+            // PID reusado (el contador retrocede) o identidad cambiada (otro comm):
+            // descartar la serie vieja para no atribuir la oscilacion del proceso
+            // muerto a uno nuevo (que podria estar en la allowlist).
+            if (sr.have_last && (cpu < sr.last_cpu || (!sr.comm.empty() && sr.comm != comm))) {
+                sr.ring.assign(kWindow, 0.0);
+                sr.count = 0;
+                sr.head = 0;
+                sr.have_last = false;
+            }
             sr.comm = comm;
             if (sr.have_last) {
-                sr.push(cpu >= sr.last_cpu ? static_cast<double>(cpu - sr.last_cpu) : 0.0);
+                sr.push(static_cast<double>(cpu - sr.last_cpu));
             }
             sr.last_cpu = cpu;
             sr.have_last = true;
@@ -378,12 +428,15 @@ int main(int argc, char **argv)
 
         uint64_t uptime = 0;
         std::vector<Detection> dets;
-        if (!read_detections(cfg.detect, uptime, dets)) {
-            continue; // fichero ausente o lectura a medias
-        }
+        // Aunque la lectura falle (fichero ausente o torn read), NO saltar el
+        // ciclo: el auto-release/TTL de abajo debe correr igual (con live vacio ->
+        // los throttles activos incrementan missing y el TTL duro se evalua). Si
+        // no, un cron-detect.txt ausente dejaria throttles colgados para siempre.
+        const bool detect_ok = read_detections(cfg.detect, uptime, dets);
 
         std::set<std::pair<std::string, int>> live; // (feature, bin) presentes ahora
-        for (const Detection &d : dets) {
+        for (size_t di = 0; detect_ok && di < dets.size(); ++di) {
+            const Detection &d = dets[di];
             live.insert({d.feature, static_cast<int>(d.hz * kWindow / kSampleHz + 0.5)});
             if (d.strength < cfg.strength_min) {
                 continue;
@@ -474,10 +527,14 @@ int main(int argc, char **argv)
                 t.missing = 0;
             }
             if (t.missing >= cfg.release_cycles || ttl) {
-                run_systemctl(t.unit, ""); // soltar
-                audit("RELEASE: soltado unit=%s (%s) razon=%s", t.unit.c_str(), t.feature.c_str(),
-                      ttl ? "TTL" : "periodicidad desaparecio");
-                it = active.erase(it);
+                if (run_systemctl(t.unit, "")) { // soltar
+                    audit("RELEASE: soltado unit=%s (%s) razon=%s", t.unit.c_str(),
+                          t.feature.c_str(), ttl ? "TTL" : "periodicidad desaparecio");
+                    it = active.erase(it);
+                } else {
+                    audit("ERROR: fallo al soltar unit=%s; se reintentara", t.unit.c_str());
+                    ++it; // mantener trackeado para reintentar (no fugar el throttle)
+                }
             } else {
                 ++it;
             }
@@ -498,8 +555,12 @@ int main(int argc, char **argv)
 
     // Al salir: soltar TODOS los throttles (fail-open explicito, ademas de --runtime).
     for (auto &e : active) {
-        run_systemctl(e.first, "");
-        audit("RELEASE (shutdown): soltado unit=%s", e.first.c_str());
+        bool released = false;
+        for (int a = 0; a < 3 && !released; ++a) {
+            released = run_systemctl(e.first, "");
+        }
+        audit("RELEASE (shutdown): unit=%s -> %s", e.first.c_str(),
+              released ? "soltado" : "FALLO (revisar manualmente)");
     }
     audit("p5hrt-warden termina");
     if (g_audit) {

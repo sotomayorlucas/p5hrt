@@ -36,7 +36,9 @@ s_dual3() { extra_client telemetry-dual 2 "${LOAD_CORES[0]}"
             extra_client telemetry-dual 2 "${LOAD_CORES[1]}"
             extra_client telemetry-dual 2 "${LOAD_CORES[0]}"; }
 s_cpu2()  { cpu_burn "${LOAD_CORES[0]}"; cpu_burn "${LOAD_CORES[1]}"; }
-s_cpu4()  { cpu_burn 0; cpu_burn 1; cpu_burn 2; cpu_burn 3; }  # satura TODO, incl. el critico
+# Satura carga + critico (0,1,2) pero DEJA LIBRE el core de despacho (3): quemar el
+# despacho midiria otra cosa y rompe la comparabilidad con el resto de celdas.
+s_cpu3()  { cpu_burn 0; cpu_burn 1; cpu_burn 2; }
 s_mixed() { extra_client fft-long 1 "${LOAD_CORES[0]}"
             extra_client telemetry-dual 2 "${LOAD_CORES[1]}"
             cpu_burn "${LOAD_CORES[0]}"; cpu_burn "${LOAD_CORES[1]}"; }

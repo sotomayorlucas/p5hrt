@@ -4,6 +4,12 @@
 # suelta al terminar. Seguro y reversible.
 set -u
 cd "$(dirname "$0")/.."
+WPID=""
+cleanup() {
+    [ -n "$WPID" ] && sudo kill "$WPID" 2>/dev/null
+    sudo systemctl stop warden-demo.service 2>/dev/null
+}
+trap cleanup INT TERM EXIT   # nunca dejar un warden --apply (root) ni el ofensor colgados
 sudo truncate -s0 /var/lib/p5hrt/warden-audit.log 2>/dev/null
 # ofensor periodico en warden-demo.service (system.slice), core 0
 sudo systemd-run --unit=warden-demo --property=CPUAccounting=yes \
