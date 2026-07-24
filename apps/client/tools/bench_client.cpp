@@ -45,6 +45,7 @@ struct Options {
     uint32_t priority = 0;  // 0: la del manifiesto
     uint64_t gap_us = 0;    // pausa entre finalizacion y reenvio (cliente lento)
     uint32_t spin_us = 0;   // spin adaptativo antes de bloquear en la espera
+    std::string dump_latencies; // vuelca las latencias e2e crudas (us) a un fichero
 };
 
 bool parse_size(std::string_view text, size_t &value)
@@ -186,6 +187,15 @@ bool run_pass(p5hrt::Client &client, const Options &options, size_t frame_target
     result.fps = result.wall_seconds > 0.0 ? static_cast<double>(completed) / result.wall_seconds
                                            : 0.0;
     if (measure) {
+        // Volcar las latencias crudas (us) antes de summarize, que ordena en sitio.
+        if (!options.dump_latencies.empty()) {
+            if (std::FILE *f = std::fopen(options.dump_latencies.c_str(), "we")) {
+                for (uint64_t ns : latency.samples()) {
+                    std::fprintf(f, "%.2f\n", static_cast<double>(ns) / 1000.0);
+                }
+                std::fclose(f);
+            }
+        }
         result.latency = latency.summarize();
         result.device = device.summarize();
         result.fingerprint = reference_fp;
@@ -248,6 +258,8 @@ int main(int argc, char **argv)
             options.gap_us = std::stoull(std::string(value));
         } else if (argument == "--spin-us") {
             options.spin_us = static_cast<uint32_t>(std::stoul(std::string(value)));
+        } else if (argument == "--dump-latencies") {
+            options.dump_latencies = value;
         } else if (argument == "--duration") {
             options.duration_seconds = std::stod(std::string(value));
         } else if (argument == "--in-flight" || argument == "--slots" || argument == "--frames" ||

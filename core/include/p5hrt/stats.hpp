@@ -38,6 +38,9 @@ public:
     // Ordena las muestras en sitio; llamar solo cuando la medicion ha terminado.
     LatencySummary summarize();
 
+    // Acceso a las muestras crudas, para volcarlas (p.ej. el sensor por jitter).
+    const std::vector<uint64_t> &samples() const { return samples_; }
+
 private:
     std::vector<uint64_t> samples_;
     size_t dropped_ = 0;
