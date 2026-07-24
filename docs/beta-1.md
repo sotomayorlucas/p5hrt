@@ -145,14 +145,41 @@ al reabrir, rechazo de forma incompatible-. End-to-end
 (`scripts/homepulse-record-check.sh`): grabar dos etiquetas al mismo dataset
 (4687 ventanas) y contarlas con `dataset-info`.
 
-### Pendiente (decisión del operador)
+### Canalización de entrenamiento (hecha, bootstrap sintético)
 
-Falta el entrenamiento en sí: capturar sesiones reales con `--record`, entrenar
-fuera de la Pi, cuantizar, validar la pérdida de precisión, compilar a HEF y
-comparar offline/dispositivo. Requiere (a) capturar datos reales -para lo que la
-herramienta ya está- o (b) arrancar con un dataset sintético etiquetado por
-heurística para probar el flujo entrenar→cuantizar→HEF de punta a punta. Es una
-decisión del operador; la máquina de captura no la prejuzga.
+La canalización completa vive en `models/telemetry/`, en una capa offline (un
+venv con torch/onnx, separado del build de C++). Estrategia elegida: **(b)
+sintético primero** para probar el flujo de punta a punta, **(a) captura real
+después** para la precisión.
+
+- `config.py` comparte el contrato con `telemetry_model.hpp` (FEATURE_SCALE,
+  STATE_NAMES): el modelo se entrena sobre la MISMA representación que ve en
+  inferencia (features en crudo x escala, recortadas a [0,1]).
+- `dataset_io.py` lee/escribe `.p5ds` idéntico a `persist::Dataset` -validado bit
+  a bit: lo que escribe Python lo lee `homepulse --dataset-info` y al revés-.
+- `gen_synthetic.py` genera un dataset sintético etiquetado por heurística
+  (perfiles de feature por estado en unidades crudas).
+- `train.py` normaliza con FEATURE_SCALE, entrena una convnet con la MISMA
+  arquitectura del HEF (solo cambian los pesos) y exporta ONNX + calibración.
+- `compile_hef.py` cuantiza y compila a HEF con el DFC, calibrando con datos del
+  modelo. `sign_manifest.py` escribe el FNV-1a del HEF en el manifiesto.
+- `pipeline.sh` orquesta dataset→entrenar→compilar→firmar.
+
+Validado de punta a punta en el dispositivo: entrenamiento `val_acc 1.000` sobre
+el sintético; ONNX comprobado con onnxruntime (1.000); compilado a HEF con el
+DFC; **el daemon carga el manifiesto firmado sin error de checksum** (la firma
+FNV-1a de Python casa con la de C++); y la clasificación **responde**: en reposo
+dice `reposo`, bajo carga cambia de estado. `scripts/model-deploy-check.sh`.
+
+### Lo que falta para precisión de producción (paso a, herramienta lista)
+
+El modelo sintético prueba la canalización, pero **no generaliza a la telemetría
+real**: la firma real de una carga de CPU no coincide con el perfil sintético de
+"compilacion", así que bajo carga clasifica mal y con baja confianza -honesto: el
+propio modelo lo marca-. La precisión de verdad sale de **capturar sesiones
+reales** con `homepulse --record` (compilar, descargar, reposo…), reentrenar con
+el mismo `pipeline.sh --skip-gen`, y desplegar. La máquina ya está; es trabajo de
+recopilación, no de código.
 
 ## 5. Instalación con systemd
 
