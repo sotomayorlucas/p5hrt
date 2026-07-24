@@ -37,7 +37,7 @@ fi
 for bin in apps/daemon/p5hrtd apps/homepulse/homepulse apps/client/p5hrt-bench-client \
     apps/client/p5hrtctl tools/p5hrt-top/p5hrt-top tools/p5hrt-web/p5hrt-web \
     tools/cron-watch/cron-watch tools/fft-probe/fft-probe tools/classify-probe/classify-probe \
-    tools/warden/p5hrt-warden; do
+    tools/warden/p5hrt-warden tools/anomaly-watch/anomaly-watch; do
     src="${build}/${bin}"
     if [ ! -x "${src}" ]; then
         echo "falta el binario ${src}. Compila primero: cmake --build build" >&2
@@ -65,6 +65,7 @@ install -m 0644 "${repo_root}/packaging/systemd/homepulse.service" "${unitdir}/"
 install -m 0644 "${repo_root}/packaging/systemd/p5hrt-web.service" "${unitdir}/"
 install -m 0644 "${repo_root}/packaging/systemd/p5hrt-cron.service" "${unitdir}/"
 install -m 0644 "${repo_root}/packaging/systemd/p5hrt-warden.service" "${unitdir}/"
+install -m 0644 "${repo_root}/packaging/systemd/p5hrt-anomaly.service" "${unitdir}/"
 systemctl daemon-reload
 
 # 5. Habilitar para el arranque y lanzar ahora.
@@ -72,6 +73,7 @@ systemctl enable --now p5hrtd.service
 systemctl enable --now homepulse.service
 systemctl enable --now p5hrt-web.service
 systemctl enable --now p5hrt-cron.service
+systemctl enable --now p5hrt-anomaly.service
 # El warden arranca en ADVISOR/dry-run (solo logea). Cerrar el lazo (--apply) es
 # una decision explicita del operador: editar p5hrt-warden.service.
 systemctl enable --now p5hrt-warden.service

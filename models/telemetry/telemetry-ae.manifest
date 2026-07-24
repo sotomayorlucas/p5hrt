@@ -1,0 +1,21 @@
+# Autoencoder de telemetria para deteccion de novedad/anomalias (Sprint 3).
+# Reconstruye la ventana; el error de reconstruccion (MSE, en host) mide cuanto se
+# desvia la telemetria de lo aprendido como normal. Corre en la NPU ociosa como
+# carga de FONDO (prioridad de scheduler baja) para no tocar el p99 del clasificador.
+id = telemetry-ae
+hef = telemetry_ae.hef
+architecture = HAILO8L
+version = 0.1.0
+input_shape = 64x16x1
+input_format = UINT8 NHWC
+input_bytes = 1024
+output_bytes = 1024
+qp_scale = 0.003921
+qp_zp = 0
+max_queue_depth = 4
+batch_size = 1
+default_priority = 3
+recommended_deadline_ms = 500
+scheduler_priority = 8
+scheduler_threshold = 1
+checksum = 8903796204476446213
