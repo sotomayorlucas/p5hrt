@@ -44,6 +44,7 @@ struct Options {
     std::string model;      // vacio: el unico modelo cargado
     uint32_t priority = 0;  // 0: la del manifiesto
     uint64_t gap_us = 0;    // pausa entre finalizacion y reenvio (cliente lento)
+    uint32_t spin_us = 0;   // spin adaptativo antes de bloquear en la espera
 };
 
 bool parse_size(std::string_view text, size_t &value)
@@ -139,7 +140,8 @@ bool run_pass(p5hrt::Client &client, const Options &options, size_t frame_target
         }
 
         p5hrt::Client::Completion completion;
-        if (!client.wait_completion(completion, static_cast<int>(options.timeout_ms))) {
+        if (!client.wait_completion(completion, static_cast<int>(options.timeout_ms),
+                                    options.spin_us)) {
             error = "tiempo de espera agotado esperando una finalizacion; el daemon no responde";
             return false;
         }
@@ -244,6 +246,8 @@ int main(int argc, char **argv)
             options.priority = static_cast<uint32_t>(std::stoul(std::string(value)));
         } else if (argument == "--gap-us") {
             options.gap_us = std::stoull(std::string(value));
+        } else if (argument == "--spin-us") {
+            options.spin_us = static_cast<uint32_t>(std::stoul(std::string(value)));
         } else if (argument == "--duration") {
             options.duration_seconds = std::stod(std::string(value));
         } else if (argument == "--in-flight" || argument == "--slots" || argument == "--frames" ||
@@ -331,8 +335,9 @@ int main(int argc, char **argv)
         std::printf("latencia e2e (us)  p50 %.1f  p90 %.1f  p95 %.1f  p99 %.1f  max %.1f\n",
                     result.latency.p50_us, result.latency.p90_us, result.latency.p95_us,
                     result.latency.p99_us, result.latency.max_us);
-        std::printf("latencia daemon    p50 %.1f  p99 %.1f  (encolado -> fin)\n",
-                    result.device.p50_us, result.device.p99_us);
+        std::printf("latencia daemon    p50 %.1f  p90 %.1f  p99 %.1f  max %.1f  (encolado -> fin)\n",
+                    result.device.p50_us, result.device.p90_us, result.device.p99_us,
+                    result.device.max_us);
         std::printf("huella de salida   %016llx  %s\n",
                     static_cast<unsigned long long>(result.fingerprint),
                     result.fingerprint_stable ? "(estable en todas las tramas)"

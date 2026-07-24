@@ -50,7 +50,7 @@ echo "== beta2-bench [$LABEL]  frames=$FRAMES warmup=$WARMUP in-flight=$INFLIGHT
 echo "   governor=performance  daemon_cpu=$DAEMON_CPU client_cpu=$CLIENT_CPU  isolated=[$(cat /sys/devices/system/cpu/isolated 2>/dev/null)]"
 for r in $(seq 1 "$REPS"); do
     out="$(taskset -c "$CLIENT_CPU" "$CLIENT" --socket "$SOCK" --model telemetry-v1 \
-        --in-flight "$INFLIGHT" --frames "$FRAMES" --warmup "$WARMUP" 2>&1)"
+        --in-flight "$INFLIGHT" --frames "$FRAMES" --warmup "$WARMUP" --spin-us "${SPIN_US:-0}" 2>&1)"
     e2e="$(echo "$out" | awk '/latencia e2e/{print}')"
     dev="$(echo "$out" | awk '/latencia daemon/{print}')"
     fps="$(echo "$out" | awk '/throughput/{print $2}')"

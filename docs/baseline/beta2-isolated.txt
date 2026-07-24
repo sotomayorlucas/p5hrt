@@ -1,0 +1,11 @@
+== beta2-bench [isolcpus-core3]  frames=5000 warmup=1000 in-flight=1 reps=3
+   governor=performance  daemon_cpu=3 client_cpu=2  isolated=[3]
+  rep 1  fps=2182.8
+     latencia e2e (us)  p50 441.6  p90 504.2  p95 535.3  p99 618.0  max 5390.7
+     latencia daemon    p50 428.2  p99 579.2  (encolado -> fin)
+  rep 2  fps=2122.2
+     latencia e2e (us)  p50 435.5  p90 504.3  p95 556.3  p99 955.2  max 6176.1
+     latencia daemon    p50 426.1  p99 569.2  (encolado -> fin)
+  rep 3  fps=2154.9
+     latencia e2e (us)  p50 437.1  p90 493.7  p95 519.7  p99 645.7  max 7068.0
+     latencia daemon    p50 427.5  p99 570.3  (encolado -> fin)

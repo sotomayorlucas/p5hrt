@@ -1,5 +1,6 @@
 #include "p5hrt/client.hpp"
 
+#include "p5hrt/clock.hpp"
 #include "p5hrt/ipc/protocol.hpp"
 
 #include <unistd.h>
@@ -176,10 +177,34 @@ bool Client::try_receive(Completion &completion)
     return true;
 }
 
-bool Client::wait_completion(Completion &completion, int timeout_ms)
+namespace {
+// Pista de espera activa: en ARM64, la instruccion yield cede recursos del
+// procesador (SMT/energia) sin ceder el nucleo, ideal para un spin corto.
+inline void cpu_relax()
+{
+#if defined(__aarch64__)
+    asm volatile("yield" ::: "memory");
+#else
+    // Sin equivalente portable; el bucle de sondeo basta.
+#endif
+}
+} // namespace
+
+bool Client::wait_completion(Completion &completion, int timeout_ms, uint32_t spin_us)
 {
     if (try_receive(completion)) {
         return true;
+    }
+    // Spin adaptativo: sondear el anillo durante la ventana en que se espera la
+    // finalizacion. Caza el resultado sin el coste de despertar del eventfd.
+    if (spin_us > 0) {
+        const uint64_t deadline = monotonic_ns() + static_cast<uint64_t>(spin_us) * 1000ULL;
+        while (monotonic_ns() < deadline) {
+            if (try_receive(completion)) {
+                return true;
+            }
+            cpu_relax();
+        }
     }
     ipc::CompleteRing &ring = view_.complete_ring();
     // Mismo protocolo StoreLoad que el daemon: anunciar, volver a mirar, y solo

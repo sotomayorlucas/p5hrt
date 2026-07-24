@@ -858,6 +858,11 @@ int main(int argc, char **argv)
     uint64_t last_event_ns = start_ns;
     constexpr uint64_t kEventHeartbeatNs = 1000000000ULL; // un latido por segundo
     constexpr float kLowConfidence = 0.10F;
+    // Spin adaptativo al esperar la finalizacion: sondea ~la ventana de
+    // inferencia antes de bloquear, para quitar la latencia de despertar del
+    // eventfd (el tail p99 medido en Beta 2). A 10 Hz solo gira durante la espera
+    // activa (~0.6% del periodo), luego duerme hasta la siguiente captura.
+    constexpr uint32_t kCompletionSpinUs = 600;
     const uint64_t duration_ns = static_cast<uint64_t>(options.duration_s * 1e9);
 
     while (!g_stop.load(std::memory_order_acquire)) {
@@ -890,7 +895,7 @@ int main(int argc, char **argv)
         client.notify_daemon();
 
         Client::Completion completion;
-        if (!client.wait_completion(completion, 5000)) {
+        if (!client.wait_completion(completion, 5000, kCompletionSpinUs)) {
             std::fprintf(stderr, "homepulse: el daemon no respondio a tiempo\n");
             break;
         }

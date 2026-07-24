@@ -93,7 +93,14 @@ public:
 
     // Espera hasta `timeout_ms` a que haya una finalizacion. timeout negativo
     // espera indefinidamente. Devuelve false si vence el plazo.
-    bool wait_completion(Completion &completion, int timeout_ms);
+    // Espera una finalizacion. Antes de dormir en el eventfd, si spin_us > 0,
+    // sondea el anillo en un bucle apretado hasta spin_us microsegundos: como la
+    // finalizacion llega ~el tiempo de inferencia despues del envio, ese sondeo
+    // la caza sin syscall y sin la latencia de despertar, que es de donde sale el
+    // tail p99/max del extremo a extremo. Fuera de esa ventana cae al bloqueo,
+    // asi que en reposo no quema CPU. spin_us = 0 mantiene el comportamiento
+    // anterior (bloquear directamente).
+    bool wait_completion(Completion &completion, int timeout_ms, uint32_t spin_us = 0);
 
     // Despierta al daemon si estaba dormido. Se llama tras uno o varios submit.
     void notify_daemon();
