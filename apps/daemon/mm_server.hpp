@@ -7,6 +7,7 @@
 #include "p5hrt/models/manifest.hpp"
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -75,8 +76,13 @@ private:
     uint64_t start_ns_ = 0;          // marca de arranque, para el uptime de las métricas
     uint64_t complete_overflow_ = 0; // finalizaciones caidas (cliente no drena); bajo mutex_
 
-    std::mutex clients_mutex_; // protege client_sockets_
+    std::mutex clients_mutex_; // protege client_sockets_ y active_clients_
     std::vector<int> client_sockets_;
+    // Hilos de cliente desprendidos: cada conexion libera su pila al terminar
+    // (antes se acumulaban sin juntar hasta el apagado y fugaban ~16 kB por
+    // conexion). El apagado espera con esta barrera a que todos acaben.
+    int active_clients_ = 0;
+    std::condition_variable clients_cv_;
 
     // Serializa la creacion de HefSession sobre la VDevice compartida: HailoRT
     // no admite configurar dos modelos a la vez.

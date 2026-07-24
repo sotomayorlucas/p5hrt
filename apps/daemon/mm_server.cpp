@@ -13,6 +13,8 @@
 
 #include <cerrno>
 #include <cstdio>
+
+#include <chrono>
 #include <cstring>
 #include <vector>
 
@@ -406,6 +408,15 @@ void Server::serve_client(int socket)
         }
     }
     ::close(socket);
+    // El hilo desprendido termina: contabilizarlo y despertar la barrera de
+    // apagado si es el ultimo. Bajar la cuenta bajo el cerrojo para que el
+    // predicado de espera la vea consistente.
+    {
+        std::lock_guard<std::mutex> lock(clients_mutex_);
+        if (--active_clients_ == 0) {
+            clients_cv_.notify_all();
+        }
+    }
 }
 
 void Server::dispatch_loop()
@@ -577,7 +588,6 @@ bool Server::run(std::string &error)
 
 void Server::accept_loop()
 {
-    std::vector<std::thread> client_threads;
     while (!stop_.load(std::memory_order_acquire)) {
         pollfd fds[2] = {{listen_fd_, POLLIN, 0}, {wake_fd_, POLLIN, 0}};
         const int ready = ::poll(fds, 2, -1);
@@ -600,19 +610,27 @@ void Server::accept_loop()
         {
             std::lock_guard<std::mutex> lock(clients_mutex_);
             client_sockets_.push_back(client);
+            ++active_clients_; // se contabiliza antes de desprender el hilo
         }
-        // Un hilo de control por cliente. El despacho es aparte y central.
-        client_threads.emplace_back([this, client] { serve_client(client); });
+        // Un hilo de control por cliente, DESPRENDIDO: libera su pila al terminar
+        // en vez de acumularse. El despacho es aparte y central.
+        std::thread([this, client] { serve_client(client); }).detach();
     }
 
-    // Parar el despacho y esperar a los hilos de cliente. Cerrar sus sesiones
-    // basta para que salgan de recvmsg al cerrarse el proceso; aqui se les da un
-    // momento y se juntan.
+    // Apagado: cerrar los sockets de cliente para que serve_client salga de
+    // recvmsg, y esperar con la barrera a que todos los hilos desprendidos
+    // terminen antes de devolver (evita que accedan al Server ya destruido).
     stop_.store(true, std::memory_order_release);
-    for (std::thread &t : client_threads) {
-        if (t.joinable()) {
-            t.join();
+    {
+        std::lock_guard<std::mutex> lock(clients_mutex_);
+        for (int fd : client_sockets_) {
+            ::shutdown(fd, SHUT_RDWR);
         }
+    }
+    {
+        std::unique_lock<std::mutex> lock(clients_mutex_);
+        clients_cv_.wait_for(lock, std::chrono::seconds(5),
+                             [this] { return active_clients_ == 0; });
     }
     if (dispatcher_.joinable()) {
         dispatcher_.join();
