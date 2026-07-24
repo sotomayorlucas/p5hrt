@@ -160,6 +160,71 @@ double read_thermal()
 
 } // namespace
 
+std::string_view source_name(TelemetrySource source)
+{
+    switch (source) {
+    case kSourceCpu:
+        return "cpu";
+    case kSourceMemory:
+        return "memory";
+    case kSourceDisk:
+        return "disk";
+    case kSourceNetwork:
+        return "network";
+    case kSourceProcess:
+        return "process";
+    case kSourceConnections:
+        return "connections";
+    case kSourceThermal:
+        return "thermal";
+    case kTelemetrySourceCount:
+        break;
+    }
+    return "?";
+}
+
+TelemetrySource source_of_feature(uint32_t feature)
+{
+    switch (feature) {
+    case kCpuBusyPct:
+    case kCpuUserPct:
+    case kCpuSystemPct:
+    case kCpuIowaitPct:
+    case kCtxtRate:
+    case kProcsRunning:
+    case kForkRate: // forks vive en /proc/stat, junto a la CPU
+        return kSourceCpu;
+    case kMemUsedPct:
+        return kSourceMemory;
+    case kDiskReadBps:
+    case kDiskWriteBps:
+        return kSourceDisk;
+    case kNetRxBps:
+    case kNetTxBps:
+        return kSourceNetwork;
+    case kLoad1:
+    case kProcCount:
+        return kSourceProcess;
+    case kTcpConnCount:
+        return kSourceConnections;
+    case kThermalC:
+        return kSourceThermal;
+    default:
+        return kSourceCpu;
+    }
+}
+
+bool SourceSet::disable_by_name(std::string_view name)
+{
+    for (uint32_t s = 0; s < kTelemetrySourceCount; ++s) {
+        if (source_name(static_cast<TelemetrySource>(s)) == name) {
+            enabled[s] = false;
+            return true;
+        }
+    }
+    return false;
+}
+
 void compute_features(const TelemetrySnapshot &prev, const TelemetrySnapshot &curr, float *out)
 {
     const double dt = static_cast<double>(curr.timestamp_ns - prev.timestamp_ns) / 1e9;
@@ -216,25 +281,45 @@ TelemetryReader::TelemetryReader(std::string disk_device, std::string net_interf
 {
 }
 
+TelemetryReader::TelemetryReader(std::string disk_device, std::string net_interface,
+                                 SourceSet sources)
+    : disk_device_(std::move(disk_device)), net_interface_(std::move(net_interface)),
+      sources_(sources)
+{
+}
+
 bool TelemetryReader::read(TelemetrySnapshot &out) const
 {
     out = TelemetrySnapshot{};
     out.timestamp_ns = 0; // el que llama pone el timestamp monotónico
 
-    const std::vector<std::string> stat = sysread::lines("/proc/stat");
-    if (stat.empty()) {
-        return false; // sistema roto
+    if (sources_.is_on(kSourceCpu)) {
+        const std::vector<std::string> stat = sysread::lines("/proc/stat");
+        if (stat.empty()) {
+            return false; // sistema roto: /proc/stat es la lectura obligatoria
+        }
+        read_cpu(out);
     }
-
-    read_cpu(out);
-    read_disk(disk_device_, out);
-    read_net(net_interface_, out);
-    read_mem(out);
-    read_load(out);
-    out.proc_count = count_processes();
-    out.tcp_conn_count = count_lines_minus_header("/proc/net/tcp") +
-                         count_lines_minus_header("/proc/net/tcp6");
-    out.thermal_c = read_thermal();
+    if (sources_.is_on(kSourceDisk)) {
+        read_disk(disk_device_, out);
+    }
+    if (sources_.is_on(kSourceNetwork)) {
+        read_net(net_interface_, out);
+    }
+    if (sources_.is_on(kSourceMemory)) {
+        read_mem(out);
+    }
+    if (sources_.is_on(kSourceProcess)) {
+        read_load(out);
+        out.proc_count = count_processes();
+    }
+    if (sources_.is_on(kSourceConnections)) {
+        out.tcp_conn_count = count_lines_minus_header("/proc/net/tcp") +
+                             count_lines_minus_header("/proc/net/tcp6");
+    }
+    if (sources_.is_on(kSourceThermal)) {
+        out.thermal_c = read_thermal();
+    }
     return true;
 }
 

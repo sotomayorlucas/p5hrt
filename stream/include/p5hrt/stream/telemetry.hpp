@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 // Fuente de telemetría de la propia Raspberry: la primera fuente no visual de
 // MVP 2. Lee /proc a intervalo fijo y produce un vector de features por muestra.
@@ -11,6 +13,52 @@
 // transferencia (red alta), escaneo (muchas conexiones), carga intensiva de
 // disco (iowait y sectores), reposo (todo bajo).
 namespace p5hrt::stream {
+
+// Fuentes de telemetría, cada una un grupo de /proc o /sys que se puede apagar
+// por separado (criterio de salida de Beta 1). Apagar una fuente deja sus
+// features a cero: el vector conserva su tamaño fijo, solo se anula su aporte.
+enum TelemetrySource : uint32_t {
+    kSourceCpu = 0,     // /proc/stat: cpu, ctxt, procs_running
+    kSourceMemory,      // /proc/meminfo
+    kSourceDisk,        // /proc/diskstats
+    kSourceNetwork,     // /proc/net/dev
+    kSourceProcess,     // recuento de /proc, forks, carga
+    kSourceConnections, // /proc/net/tcp{,6}
+    kSourceThermal,     // /sys/class/thermal
+    kTelemetrySourceCount
+};
+
+// Nombre estable de cada fuente, para configuración y para la interfaz.
+std::string_view source_name(TelemetrySource source);
+
+// Fuente a la que pertenece cada feature. El apagado de una fuente se comprueba
+// contra este mapa en los tests.
+TelemetrySource source_of_feature(uint32_t feature);
+
+// Conjunto de fuentes activas. Todas encendidas por defecto. Es el mecanismo de
+// apagado por fuente: el lector solo toca /proc de las fuentes activas.
+struct SourceSet {
+    std::array<bool, kTelemetrySourceCount> enabled;
+
+    static SourceSet all()
+    {
+        SourceSet set;
+        set.enabled.fill(true);
+        return set;
+    }
+    static SourceSet none()
+    {
+        SourceSet set;
+        set.enabled.fill(false);
+        return set;
+    }
+
+    bool is_on(TelemetrySource source) const { return enabled[source]; }
+    void set(TelemetrySource source, bool on) { enabled[source] = on; }
+
+    // Apaga la fuente de nombre `name`. Devuelve false si el nombre no existe.
+    bool disable_by_name(std::string_view name);
+};
 
 // Orden de las features en el vector. El modelo se entrena con este mismo
 // orden, asi que es un contrato: no se reordena sin recompilar el modelo.
@@ -65,18 +113,23 @@ class TelemetryReader {
 public:
     TelemetryReader();
     TelemetryReader(std::string disk_device, std::string net_interface);
+    TelemetryReader(std::string disk_device, std::string net_interface, SourceSet sources);
 
     const std::string &disk_device() const { return disk_device_; }
     const std::string &net_interface() const { return net_interface_; }
+    const SourceSet &sources() const { return sources_; }
+    void set_sources(SourceSet sources) { sources_ = sources; }
 
-    // Rellena `out` con el estado actual de /proc. Devuelve false solo si no se
-    // pudo leer /proc/stat, que seria un sistema roto; los campos que falten
-    // individualmente quedan a cero.
+    // Rellena `out` con el estado actual de /proc, solo de las fuentes activas;
+    // las apagadas quedan a cero. Devuelve false solo si, estando encendida la
+    // fuente de CPU, no se pudo leer /proc/stat (sistema roto). Con la CPU
+    // apagada nunca falla: no hay lectura obligatoria.
     bool read(TelemetrySnapshot &out) const;
 
 private:
     std::string disk_device_;
     std::string net_interface_;
+    SourceSet sources_ = SourceSet::all();
 };
 
 // Autodetecta la interfaz de red con más tráfico recibido (excluyendo lo),

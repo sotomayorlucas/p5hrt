@@ -186,6 +186,66 @@ void test_real_proc_read()
                 f[kThermalC]);
 }
 
+void test_source_mapping()
+{
+    section("fuentes: nombres únicos y mapa feature->fuente coherente");
+
+    // Cada fuente tiene un nombre no vacío y distinto.
+    for (uint32_t a = 0; a < kTelemetrySourceCount; ++a) {
+        const std::string_view na = source_name(static_cast<TelemetrySource>(a));
+        CHECK(!na.empty() && na != "?");
+        for (uint32_t b = a + 1; b < kTelemetrySourceCount; ++b) {
+            CHECK(na != source_name(static_cast<TelemetrySource>(b)));
+        }
+    }
+
+    // Toda feature mapea a una fuente válida.
+    for (uint32_t i = 0; i < kTelemetryFeatureCount; ++i) {
+        CHECK(source_of_feature(i) < kTelemetrySourceCount);
+    }
+
+    // disable_by_name apaga la fuente correcta y rechaza nombres desconocidos.
+    SourceSet set = SourceSet::all();
+    CHECK(set.disable_by_name("disk"));
+    CHECK(!set.is_on(kSourceDisk));
+    CHECK(set.is_on(kSourceCpu));
+    CHECK(!set.disable_by_name("inexistente"));
+}
+
+// Lee /proc con una sola fuente encendida y comprueba que solo las features de
+// esa fuente pueden ser no nulas: apagar una fuente anula exactamente su aporte.
+void test_source_toggle_isolates()
+{
+    section("fuentes: apagar una fuente deja a cero solo sus features");
+
+    for (uint32_t s = 0; s < kTelemetrySourceCount; ++s) {
+        const auto only = static_cast<TelemetrySource>(s);
+        SourceSet set = SourceSet::none();
+        set.set(only, true);
+        TelemetryReader reader(detect_default_disk(), detect_default_interface(), set);
+
+        TelemetrySnapshot a{};
+        a.timestamp_ns = 1000000000ULL;
+        reader.read(a);
+        TelemetrySnapshot b{};
+        b.timestamp_ns = 2000000000ULL;
+        reader.read(b);
+        // Reponer timestamps que read() pone a cero.
+        a.timestamp_ns = 1000000000ULL;
+        b.timestamp_ns = 2000000000ULL;
+
+        float f[kTelemetryFeatureCount];
+        compute_features(a, b, f);
+
+        for (uint32_t i = 0; i < kTelemetryFeatureCount; ++i) {
+            const bool belongs = source_of_feature(i) == only;
+            if (!belongs) {
+                CHECK(f[i] == 0.0F); // feature de otra fuente: forzosamente cero
+            }
+        }
+    }
+}
+
 } // namespace
 
 int main()
@@ -193,6 +253,8 @@ int main()
     test_compute_rates();
     test_half_utilisation();
     test_zero_and_negative_dt();
+    test_source_mapping();
+    test_source_toggle_isolates();
     test_real_proc_read();
 
     std::printf("\n%d comprobaciones, %d fallos\n", g_checks, g_failures);

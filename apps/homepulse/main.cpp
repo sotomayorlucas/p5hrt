@@ -44,6 +44,7 @@ enum class Profile { Latency, Balanced, Throughput };
 struct Options {
     std::string socket_path = "/run/p5hrt/p5hrtd.sock";
     std::string model;          // vacio: el unico modelo cargado en el daemon
+    stream::SourceSet sources = stream::SourceSet::all(); // fuentes de telemetria activas
     double interval_ms = 100.0; // cadencia de captura (10 Hz por defecto)
     bool stress = false;        // captura tan rápido como se pueda
     Profile profile = Profile::Latency;
@@ -111,7 +112,8 @@ struct Shared {
 void capture_loop(const Options &options, Shared &shared)
 {
     pin(options.capture_cpu);
-    stream::TelemetryReader reader;
+    stream::TelemetryReader reader(stream::detect_default_disk(),
+                                   stream::detect_default_interface(), options.sources);
     stream::TelemetrySnapshot prev{};
     stream::TelemetrySnapshot curr{};
 
@@ -224,6 +226,8 @@ void print_usage(std::FILE *out)
                  "Uso: homepulse [opciones]\n\n"
                  "  --socket RUTA     Socket del daemon (/run/p5hrt/p5hrtd.sock).\n"
                  "  --model NOMBRE    Modelo a usar (vacio: el unico cargado).\n"
+                 "  --disable-source F  Apaga una fuente de telemetria (repetible):\n"
+                 "                      cpu memory disk network process connections thermal.\n"
                  "  --interval-ms N   Cadencia de captura en ms (100 = 10 Hz).\n"
                  "  --stress          Alimenta ventanas a maxima velocidad (estres del motor).\n"
                  "  --profile P       latency | balanced | throughput.\n"
@@ -256,6 +260,13 @@ int main(int argc, char **argv)
             options.socket_path = next("--socket");
         } else if (arg == "--model") {
             options.model = next("--model");
+        } else if (arg == "--disable-source") {
+            const std::string_view name = next("--disable-source");
+            if (!options.sources.disable_by_name(name)) {
+                std::fprintf(stderr, "homepulse: fuente desconocida '%.*s'\n",
+                             static_cast<int>(name.size()), name.data());
+                return 2;
+            }
         } else if (arg == "--interval-ms") {
             options.interval_ms = std::stod(std::string(next("--interval-ms")));
         } else if (arg == "--duration") {
@@ -344,6 +355,14 @@ int main(int argc, char **argv)
     }
     std::printf("\n(modelo sin entrenar: la clasificacion aun no es significativa; se valida el "
                 "flujo y las latencias)\n");
+    std::printf("fuentes: ");
+    for (uint32_t s = 0; s < stream::kTelemetrySourceCount; ++s) {
+        const auto source = static_cast<stream::TelemetrySource>(s);
+        const std::string_view name = stream::source_name(source);
+        std::printf("%.*s=%s ", static_cast<int>(name.size()), name.data(),
+                    options.sources.is_on(source) ? "on" : "OFF");
+    }
+    std::printf("\n");
 
     std::thread capture(capture_loop, std::cref(options), std::ref(shared));
     pin(options.process_cpu);
