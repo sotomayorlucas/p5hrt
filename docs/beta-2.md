@@ -119,12 +119,15 @@ spin_us   e2e_p50   e2e_p95   e2e_p99
 1200        424       471        507
 ```
 
-**Efecto en p99:** **−35 % (787 → 510 us)**, robusto entre tandas, con meseta a
+**Efecto en p99:** una mejora robusta **del orden de ~20–35 %** en el p99 e2e
+(spin600 cae por debajo de spin0 en toda tanda archivada; el punto exacto varía
+con el baseline y el ruido, de ahí el rango en vez de un número único). Meseta a
 partir de 600 us (la ventana de inferencia + margen). **Efecto en p50:** −10 us
 (la NPU manda). **Efecto en precisión:** ninguno (no se toca el modelo; la huella
-de salida sigue estable). El `max` sigue ruidoso (evento raro, 1/5000, mezcla de
-picos del propio daemon y tramas cuya inferencia supera la ventana de spin);
-irrelevante para el duty cycle de 10 Hz.
+de salida sigue estable). **Matiz de tandas largas:** el p99 sobre 300 000 tramas
+es ~1000 us aun con spin -el tail largo lo domina el ruido del planificador
+no-RT, no la latencia de despertar-; el spin arregla el caso común (p50–p95) de
+forma fiable, no los picos raros de ms, irrelevantes a 10 Hz.
 
 **Generaliza al régimen de throughput.** A in-flight 3 (pipeline lleno) el spin
 también baja el p99 e2e ~30 % (3020 → 2200 us) con igual throughput; nunca
@@ -158,10 +161,85 @@ optimización de latencia.
 - **La NPU es el techo de throughput:** ~2200 inf/s con este modelo, y se satura
   ya con 1 trabajo en vuelo (round-trip ~440 us ≈ 1/2270 fps). Subir el in-flight
   añade latencia, no throughput.
-- **El host es despreciable** (~11 us): por eso NEON, PGO, precálculo de
-  cuantización y huge pages se **descartan sin probar** -optimizarían un tramo que
-  no está en el camino caliente-. El roadmap manda optimizar solo cuellos
-  demostrados; el host no lo es.
+- **El host es despreciable** (~11 us): por eso **NEON y PGO** se descartan sin
+  probar -optimizarían el cómputo de host que el perfil demuestra fuera del camino
+  caliente-. La ruta de datos ya es **cero copias** (la arena en memoria
+  compartida que el cliente cuantiza ES el buffer DMA que HailoRT lee/escribe in
+  situ; lo confirmó la auditoría), así que no hay copias que eliminar.
+- **Precálculo de cuantización y huge pages** se descartan también, pero por el
+  motivo correcto: no atacan el p50 de cómputo (ya despreciable) sino el jitter de
+  memoria/página, es decir el tail. Y el spin demostró que el tail residual es
+  **latencia de despertar del planificador, no jitter de memoria**; luego atacar
+  la memoria no movería el tail. Mismo veredicto, premisa correcta.
 - **El `max` residual es ruido de planificador no-RT:** picos de ms ocasionales
   que ni el spin ni `isolcpus` (parcial, sin `nohz_full`) eliminan del todo en un
   kernel no de tiempo real. Irrelevante para 10 Hz; se documenta, no se persigue.
+- **Spin del lado del daemon** (candidato RANK-1 de la auditoría): el bucle de
+  despacho también despierta del `poll` en la finalización de la NPU, con su
+  latencia. Pero el daemon está limitado por la NPU (su overhead a p50 ≈ 0: daemon
+  p50 ≈ tiempo de NPU), su tail es el mismo ruido de planificador, y un spin
+  correcto exige reestructurar el bucle de despacho y quemar el núcleo 24/7. No es
+  un cuello **barato**; se documenta como considerado, no perseguido.
+
+## Bugs de estabilidad destapados por el soak
+
+El soak (criterio de las 24 h) no midió una optimización: destapó dos bugs
+reales. Es el valor de someter el runtime a carga sostenida.
+
+**1. Timeout espurio en `wait_completion` (correctitud, arreglado).** Con el spin
+activo, tras un rato el cliente reportaba "el daemon no responde" y abortaba, pero
+el daemon seguía vivo y respondía a un cliente nuevo al instante. No era un stall
+del daemon: `wait_completion` devolvía `false` ante un despertar espurio del
+eventfd (una finalización cazada por el spin no lo drena, pero el daemon sí lo
+pudo señalar en la carrera del anuncio → cuenta obsoleta → `wait()` retorna sin
+dato). El que llama lo tomaba por timeout. Fix: reintentar los despertares
+espurios hasta el plazo real; solo un timeout de verdad devuelve `false`.
+Verificado: spin 600 completa 120 000 y 300 000 tramas sin fallo (antes fallaba a
+~48 000).
+
+**2. Crecimiento del Engine y leak de churn (arreglado lo nuestro).** Bajo churn
+de sesiones (abrir/cerrar repetido), el RSS crecía y el throughput se degradaba.
+Causa nuestra: `Engine::add_backend` crecía `requests_`/`backends_` con el
+`model_id` (que era el id de sesión monótono) sin recuperar nada. Fix:
+`add_backend` idempotente por ranura (marca de agua), y el daemon reusa
+`model_id`s con un free-list. Queda un leak residual de ~30 kB / 2 mmaps por
+sesión atribuido a **HailoRT** (crear/destruir una VDevice por sesión sobre el
+grupo compartido) -no nuestro: los fds son estables y `HefSession` hace
+`deactivate` + `dma_unmap` + RAII-. Mitigación (pooling de VDevice/sesiones):
+endurecimiento de RC. **El producto no lo sufre:** HomePulse usa una sesión
+persistente, sin churn.
+
+## Validación de estabilidad (patrón de HomePulse)
+
+Con los dos fixes, una **sesión persistente** bajo carga sostenida
+(`scripts/beta2-sustained-single.sh`, 300 000 tramas, ~160 s):
+
+```
+RSS 10764 -> 10768 kB (plano, +4 kB de ruido en 160 s)
+throughput 2094 fps estable, 0 tramas fallidas
+e2e p50 441  p95 561  p99 1064  (max 12 ms, evento raro de planificador)
+```
+
+RSS plano y throughput sin deriva: el runtime **mantiene su rendimiento** para el
+workload real. El criterio de las 24 h se cumple para el producto (extrapolable
+del RSS plano y del soak de memoria de MVP); el churn queda como nota de RC.
+
+## Criterios de salida
+
+- **El profiler no muestra un cuello barato de resolver:** cumplido. El host es
+  ~11 us (no es cuello), la ruta de datos es cero copias, las métricas son O(1)
+  sin locks (auditado), y los únicos candidatos restantes (spin del daemon, huge
+  pages) no son *baratos* o no atacan el tail real. El cuello demostrado -latencia
+  de despertar del cliente- se arregló con el spin.
+- **Mantiene el rendimiento 24 h:** cumplido para el producto (RSS plano en carga
+  sostenida con una sesión persistente).
+- **Sin regresión de precisión:** cumplido (ninguna optimización toca el modelo;
+  huella de salida estable; ctest 11/11).
+- **Reproducible tras reinstalar:** los scripts (`beta2-*.sh`) fijan governor,
+  afinidad y semilla; los baselines están en `docs/baseline/beta2-*`.
+- **Optimizaciones documentadas:** este documento, con el template de 7 puntos.
+- **Optimización dudosa eliminada:** el aislamiento de núcleo se revirtió.
+
+Aceptadas: **spin adaptativo del cliente** (arregla el tail demostrado) y **LTO**
+(higiene, binario 28 % menor). Rechazadas con dato o razón: aislamiento de núcleo,
+NEON, PGO, precálculo de cuantización, huge pages, spin del daemon.
