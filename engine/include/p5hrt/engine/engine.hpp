@@ -45,6 +45,9 @@ public:
     // Registra el backend de un modelo. Setup: puede asignar. El model_id del
     // backend indexa el resto.
     void add_backend(Backend *backend);
+    // Retira el backend de un modelo (cliente que se va). Debe estar sin nada en
+    // vuelo; las solicitudes pendientes de ese modelo dejan de poder lanzarse.
+    void remove_backend(uint32_t model_id);
     void set_client_quota(uint32_t client_id, uint32_t quota);
 
     // Encola una solicitud. Devuelve false si la cola está llena o si su modelo

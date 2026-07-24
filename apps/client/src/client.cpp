@@ -4,6 +4,7 @@
 
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstring>
 
 namespace p5hrt {
@@ -72,11 +73,15 @@ bool Client::connect(const std::string &socket_path, std::string &error)
 }
 
 bool Client::open_session(uint32_t requested_slots, uint32_t requested_in_flight,
-                          std::string &error)
+                          std::string &error, const std::string &model, uint8_t priority)
 {
     ipc::OpenSessionPayload request{};
     request.requested_slots = requested_slots;
     request.requested_in_flight = requested_in_flight;
+    request.priority = priority;
+    const size_t len = std::min(model.size(), sizeof(request.model) - 1);
+    std::memcpy(request.model, model.data(), len);
+    request.model[len] = '\0';
     if (!ipc::send_message(socket_, ipc::MessageType::OpenSession, &request, sizeof(request),
                            nullptr, 0, error)) {
         return false;

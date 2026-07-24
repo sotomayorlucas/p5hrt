@@ -2,7 +2,10 @@
 
 #include "p5hrt/clock.hpp"
 
+#include <unistd.h>
+
 #include <chrono>
+#include <cstdint>
 
 namespace p5hrt {
 
@@ -48,10 +51,14 @@ bool HailoBackend::launch(uint64_t request_id, uint64_t submit_ns)
     SlotState *const state_ptr = &state;
     auto result = session_->configured().run_async(
         session_->bindings(slot),
-        [state_ptr](const hailort::AsyncInferCompletionInfo &info) {
+        [state_ptr, this](const hailort::AsyncInferCompletionInfo &info) {
             state_ptr->status.store(static_cast<int32_t>(info.status), std::memory_order_relaxed);
             state_ptr->complete_ns.store(monotonic_ns(), std::memory_order_relaxed);
             state_ptr->done.store(true, std::memory_order_release);
+            if (completion_fd_ >= 0) {
+                const uint64_t one = 1;
+                [[maybe_unused]] ssize_t written = ::write(completion_fd_, &one, sizeof(one));
+            }
         });
     if (!result) {
         return false;

@@ -33,6 +33,11 @@ public:
 
     HefSession &session() { return *session_; }
 
+    // Descriptor eventfd que se escribe desde el callback de HailoRT al terminar
+    // un trabajo, para que el despachador central despierte y coseche sin
+    // sondear. -1 lo desactiva.
+    void set_completion_fd(int fd) { completion_fd_ = fd; }
+
     // El slot del HefSession que atendió a la última finalización devuelta por
     // poll. El daemon lo usa para saber de qué arena leer el resultado. -1 si no
     // aplica.
@@ -54,6 +59,7 @@ private:
     std::vector<hailort::AsyncInferJob> jobs_;
     std::atomic<uint32_t> in_flight_{0};
     int last_completed_slot_ = -1;
+    int completion_fd_ = -1;
 };
 
 } // namespace p5hrt

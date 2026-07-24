@@ -67,7 +67,11 @@ public:
     bool connect(const std::string &socket_path, std::string &error);
 
     // Abre la sesion: recibe el segmento y los despertadores, y los mapea.
-    bool open_session(uint32_t requested_slots, uint32_t requested_in_flight, std::string &error);
+    // `model` elige el modelo por su id de manifiesto (vacio: el unico cargado);
+    // `priority` es la prioridad por defecto (0: la del manifiesto). El daemon
+    // de un modelo de MVP 1 ignora ambos.
+    bool open_session(uint32_t requested_slots, uint32_t requested_in_flight, std::string &error,
+                      const std::string &model = "", uint8_t priority = 0);
 
     const ModelInfo &model() const { return model_; }
     uint32_t granted_slots() const { return granted_slots_; }

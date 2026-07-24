@@ -27,6 +27,14 @@ void Engine::add_backend(Backend *backend)
     requests_.resize(requests_.size() + backend->capacity());
 }
 
+void Engine::remove_backend(uint32_t model_id)
+{
+    if (model_id < backends_.size()) {
+        backends_[model_id] = nullptr;
+        model_available_[model_id] = 0;
+    }
+}
+
 void Engine::set_client_quota(uint32_t client_id, uint32_t quota)
 {
     scheduler_.set_client_quota(client_id, quota);

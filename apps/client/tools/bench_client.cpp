@@ -39,6 +39,8 @@ struct Options {
     uint64_t seed = 0x5EEDULL;
     unsigned timeout_ms = 5000;
     size_t max_samples = 2000000;
+    std::string model;      // vacio: el unico modelo cargado
+    uint32_t priority = 0;  // 0: la del manifiesto
 };
 
 bool parse_size(std::string_view text, size_t &value)
@@ -226,6 +228,10 @@ int main(int argc, char **argv)
         const std::string_view value = argv[++i];
         if (argument == "--socket") {
             options.socket_path = value;
+        } else if (argument == "--model") {
+            options.model = value;
+        } else if (argument == "--priority") {
+            options.priority = static_cast<uint32_t>(std::stoul(std::string(value)));
         } else if (argument == "--duration") {
             options.duration_seconds = std::stod(std::string(value));
         } else if (argument == "--in-flight" || argument == "--slots" || argument == "--frames" ||
@@ -264,7 +270,8 @@ int main(int argc, char **argv)
         std::cerr << "p5hrt-bench-client: no se pudo conectar: " << error << "\n";
         return 1;
     }
-    if (!client.open_session(options.slots, options.in_flight, error)) {
+    if (!client.open_session(options.slots, options.in_flight, error, options.model,
+                             static_cast<uint8_t>(options.priority))) {
         std::cerr << "p5hrt-bench-client: no se pudo abrir la sesion: " << error << "\n";
         return 1;
     }

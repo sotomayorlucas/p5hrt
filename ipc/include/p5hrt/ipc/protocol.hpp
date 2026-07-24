@@ -75,6 +75,10 @@ struct HelloAckPayload {
 struct OpenSessionPayload {
     uint32_t requested_slots;
     uint32_t requested_in_flight;
+    // Modelo a usar, por su id de manifiesto. Vacio: el daemon elige el unico
+    // modelo cargado (compatibilidad con el daemon de un modelo de MVP 1).
+    char model[96];
+    uint8_t priority; // prioridad por defecto de las solicitudes de esta sesion
 };
 
 // Acompanado de tres descriptores, en este orden:
