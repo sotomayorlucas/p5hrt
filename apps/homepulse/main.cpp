@@ -51,6 +51,9 @@ struct Options {
     std::string log_path;                 // vacio: no se registran eventos
     uint64_t log_capacity = 131072;       // ~1.5 dias a 1 evento/s; potencia de dos
     std::string dump_log;                 // si se da, vuelca ese registro y sale
+    std::string mark_log;                 // si se da, marca un falso positivo y sale
+    uint64_t mark_event = 0;              // seq del evento a corregir
+    std::string mark_correct;             // nombre del estado correcto
     double interval_ms = 100.0; // cadencia de captura (10 Hz por defecto)
     bool stress = false;        // captura tan rápido como se pueda
     Profile profile = Profile::Latency;
@@ -247,8 +250,78 @@ const char *state_label(uint32_t state)
     return state < kClasses ? kStateNames[state].data() : "-";
 }
 
-// Vuelca un registro de eventos a texto. Es el contrato de datos que consumirá
-// la interfaz de la Beta 1; de momento, una tabla legible.
+int state_index(const std::string &name)
+{
+    for (uint32_t c = 0; c < kClasses; ++c) {
+        if (name == kStateNames[c]) {
+            return static_cast<int>(c);
+        }
+    }
+    return -1;
+}
+
+// El registro de correcciones vive junto al de eventos, con el sufijo .corr.
+std::string corrections_path(const std::string &log_path) { return log_path + ".corr"; }
+
+// Marca un evento como falso positivo: anexa al registro de correcciones un
+// registro con el estado correcto que da el humano y el que predijo el modelo.
+// La corrección alimentará el reentrenamiento (incremento 3) y anota el volcado.
+int mark_false_positive(const std::string &log_path, uint64_t seq, const std::string &correct)
+{
+    const int correct_idx = state_index(correct);
+    if (correct_idx < 0) {
+        std::fprintf(stderr, "homepulse: estado desconocido '%s'. Estados:", correct.c_str());
+        for (uint32_t c = 0; c < kClasses; ++c) {
+            std::fprintf(stderr, " %.*s", static_cast<int>(kStateNames[c].size()),
+                         kStateNames[c].data());
+        }
+        std::fprintf(stderr, "\n");
+        return 2;
+    }
+
+    std::string error;
+    auto log = persist::EventLog::open_readonly(log_path, error);
+    if (!log) {
+        std::fprintf(stderr, "homepulse: no se pudo abrir el registro: %s\n", error.c_str());
+        return 1;
+    }
+    std::vector<persist::EventRecord> events(log->capacity());
+    const size_t got = log->read_recent(events.data(), events.size());
+    const persist::EventRecord *original = nullptr;
+    for (size_t i = 0; i < got; ++i) {
+        if (events[i].seq == seq) {
+            original = &events[i];
+            break;
+        }
+    }
+    if (original == nullptr) {
+        std::fprintf(stderr, "homepulse: el evento %llu no está en el registro\n",
+                     static_cast<unsigned long long>(seq));
+        return 1;
+    }
+
+    auto corr = persist::EventLog::open(corrections_path(log_path), 8192, error);
+    if (!corr) {
+        std::fprintf(stderr, "homepulse: no se pudo abrir las correcciones: %s\n", error.c_str());
+        return 1;
+    }
+    persist::EventRecord c;
+    c.wall_ns = realtime_ns();
+    c.mono_ns = seq;                              // referencia al evento original
+    c.state = static_cast<uint32_t>(correct_idx); // estado correcto (humano)
+    c.prev_state = original->state;               // lo que predijo el modelo
+    c.flags = persist::kFlagCorrection;
+    corr->append(c);
+    corr->flush_async();
+
+    std::printf("marcado: evento %llu (el modelo dijo '%s') corregido a '%s'\n",
+                static_cast<unsigned long long>(seq), state_label(original->state),
+                state_label(static_cast<uint32_t>(correct_idx)));
+    return 0;
+}
+
+// Vuelca un registro de eventos a texto, anotando los corregidos. Es el contrato
+// de datos que consumirá la interfaz de la Beta 1; de momento, una tabla legible.
 int dump_event_log(const std::string &path)
 {
     std::string error;
@@ -259,10 +332,30 @@ int dump_event_log(const std::string &path)
     }
     std::vector<persist::EventRecord> events(log->capacity());
     const size_t got = log->read_recent(events.data(), events.size());
-    std::printf("# registro %s: %zu eventos (de %llu totales, capacidad %llu)\n", path.c_str(), got,
-                static_cast<unsigned long long>(log->total_appended()),
-                static_cast<unsigned long long>(log->capacity()));
-    std::printf("# seq  hora                estado           conf  flags\n");
+
+    // Correcciones, si las hay: mapa seq_original -> estado correcto (la última
+    // corrección de un evento manda).
+    std::vector<persist::EventRecord> corrections;
+    std::string corr_error;
+    if (auto corr = persist::EventLog::open_readonly(corrections_path(path), corr_error)) {
+        corrections.resize(corr->capacity());
+        const size_t n = corr->read_recent(corrections.data(), corrections.size());
+        corrections.resize(n);
+    }
+    auto correction_for = [&](uint64_t seq) -> int {
+        int corrected = -1;
+        for (const persist::EventRecord &c : corrections) {
+            if (c.mono_ns == seq) {
+                corrected = static_cast<int>(c.state);
+            }
+        }
+        return corrected;
+    };
+
+    std::printf("# registro %s: %zu eventos (de %llu totales, capacidad %llu), %zu correcciones\n",
+                path.c_str(), got, static_cast<unsigned long long>(log->total_appended()),
+                static_cast<unsigned long long>(log->capacity()), corrections.size());
+    std::printf("# seq  hora                estado           conf  flags  correccion\n");
     for (size_t i = 0; i < got; ++i) {
         const persist::EventRecord &e = events[i];
         const std::time_t secs = static_cast<std::time_t>(e.wall_ns / 1000000000ULL);
@@ -276,8 +369,13 @@ int dump_event_log(const std::string &path)
             (e.flags & persist::kFlagLowConfidence) ? '?' : '.',
             '\0',
         };
-        std::printf("%6llu  %s  %-15s  %.2f  %s\n", static_cast<unsigned long long>(e.seq), when,
-                    state_label(e.state), static_cast<double>(e.confidence), flags);
+        const int corrected = correction_for(e.seq);
+        char note[48] = "";
+        if (corrected >= 0) {
+            std::snprintf(note, sizeof(note), "-> %s", state_label(static_cast<uint32_t>(corrected)));
+        }
+        std::printf("%6llu  %s  %-15s  %.2f  %s   %s\n", static_cast<unsigned long long>(e.seq),
+                    when, state_label(e.state), static_cast<double>(e.confidence), flags, note);
     }
     return 0;
 }
@@ -294,6 +392,8 @@ void print_usage(std::FILE *out)
                  "  --log-path RUTA   Registra eventos clasificados en ese fichero.\n"
                  "  --log-capacity N  Eventos que retiene el registro (def. 131072).\n"
                  "  --dump-log RUTA   Vuelca los eventos de un registro y sale.\n"
+                 "  --mark RUTA --event SEQ --correct ESTADO\n"
+                 "                    Marca un evento como falso positivo y sale.\n"
                  "  --interval-ms N   Cadencia de captura en ms (100 = 10 Hz).\n"
                  "  --stress          Alimenta ventanas a maxima velocidad (estres del motor).\n"
                  "  --profile P       latency | balanced | throughput.\n"
@@ -339,6 +439,12 @@ int main(int argc, char **argv)
             options.log_capacity = std::stoull(std::string(next("--log-capacity")));
         } else if (arg == "--dump-log") {
             options.dump_log = next("--dump-log");
+        } else if (arg == "--mark") {
+            options.mark_log = next("--mark");
+        } else if (arg == "--event") {
+            options.mark_event = std::stoull(std::string(next("--event")));
+        } else if (arg == "--correct") {
+            options.mark_correct = next("--correct");
         } else if (arg == "--interval-ms") {
             options.interval_ms = std::stod(std::string(next("--interval-ms")));
         } else if (arg == "--duration") {
@@ -370,6 +476,14 @@ int main(int argc, char **argv)
     // Modo volcado: leer un registro existente y salir, sin tocar el daemon.
     if (!options.dump_log.empty()) {
         return dump_event_log(options.dump_log);
+    }
+    // Modo marcado: registrar un falso positivo y salir.
+    if (!options.mark_log.empty()) {
+        if (options.mark_event == 0 || options.mark_correct.empty()) {
+            std::fprintf(stderr, "homepulse: --mark requiere --event SEQ y --correct ESTADO\n");
+            return 2;
+        }
+        return mark_false_positive(options.mark_log, options.mark_event, options.mark_correct);
     }
 
     uint32_t stride = 1;

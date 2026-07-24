@@ -87,6 +87,27 @@ concurrentes (0 lecturas rotas en >1000 lecturas), **limpio bajo
 ThreadSanitizer**. End-to-end: HomePulse registra, un segundo arranque reusa el
 fichero con su historia, y el volcado muestra la línea temporal.
 
+## 4. Marcado de falsos positivos (base de la interfaz)
+
+Primer trozo de la interfaz: el mecanismo para marcar falsos positivos (criterio
+de Beta 1). Un evento mal clasificado se corrige con
+`homepulse --mark REGISTRO --event SEQ --correct ESTADO`, que anexa a un registro
+de correcciones -otro `EventLog`, en `REGISTRO.corr`- un apunte con el estado
+correcto que da el humano y el que predijo el modelo (`kFlagCorrection`). El
+volcado (`--dump-log`) carga las correcciones y anota cada evento corregido con
+su nueva etiqueta. Las correcciones son el material de reetiquetado para el
+reentrenamiento del modelo (incremento 3).
+
+Un nombre de estado inexistente es un error con la lista de estados válidos, no
+un marcado silencioso. Validado end-to-end (`scripts/homepulse-mark-check.sh`):
+marcar un evento, rechazar un estado inválido, y ver la anotación en el volcado.
+
+Queda como interfaz completa (más adelante en Beta 1) una vista viva que componga
+la línea temporal del registro con las métricas del runtime del daemon
+(`p5hrtctl metrics`: throughput, ocupación del Hailo, latencias) y permita el
+marcado interactivo. El contrato de datos -registro de eventos + correcciones-
+ya está fijado.
+
 ## Criterios de salida
 
 Beta 1 termina cuando HomePulse se instala en una Pi limpia, arranca tras

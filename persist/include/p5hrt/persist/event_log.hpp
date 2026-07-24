@@ -42,6 +42,11 @@ enum EventFlags : uint32_t {
     kFlagTransition = 1U << 0, // el estado cambió respecto del evento anterior
     kFlagHeartbeat = 1U << 1,  // latido periódico sin cambio de estado
     kFlagLowConfidence = 1U << 2, // el modelo no separó con claridad
+    // Marca un registro de corrección (falso positivo): el humano dice que el
+    // estado real no era el clasificado. En un registro de correcciones, `state`
+    // es el estado correcto, `prev_state` el que predijo el modelo, y `mono_ns`
+    // la seq del evento original corregido.
+    kFlagCorrection = 1U << 3,
 };
 
 // Número máximo de features que caben en el snapshot no sensible de un evento.
