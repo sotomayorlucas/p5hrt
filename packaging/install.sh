@@ -35,7 +35,7 @@ fi
 
 # 2. Binarios. Deben estar compilados (build/) antes de instalar.
 for bin in apps/daemon/p5hrtd apps/homepulse/homepulse apps/client/p5hrt-bench-client \
-    apps/client/p5hrtctl; do
+    apps/client/p5hrtctl tools/p5hrt-top/p5hrt-top tools/p5hrt-web/p5hrt-web; do
     src="${build}/${bin}"
     if [ ! -x "${src}" ]; then
         echo "falta el binario ${src}. Compila primero: cmake --build build" >&2

@@ -204,7 +204,9 @@ es.onerror=()=>{$("status").textContent="reconectando…";$("status").className=
 addEventListener("resize",drawChart);
 </script></body></html>)HTML";
 
-void handle_connection(int fd, const Options &opt)
+// `opt` se recibe por valor: los hilos van desprendidos (detached) y pueden
+// sobrevivir al main en el apagado; una copia evita referenciar su pila.
+void handle_connection(int fd, Options opt)
 {
     char req[2048];
     const ssize_t got = ::recv(fd, req, sizeof(req) - 1, 0);
@@ -359,7 +361,7 @@ int main(int argc, char **argv)
             }
             continue;
         }
-        std::thread(handle_connection, conn, std::cref(opt)).detach();
+        std::thread(handle_connection, conn, opt).detach(); // opt copiado al hilo
     }
     ::close(g_listen_fd);
     return 0;
