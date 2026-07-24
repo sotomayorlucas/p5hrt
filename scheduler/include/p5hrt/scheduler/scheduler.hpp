@@ -66,9 +66,16 @@ public:
 
     // Elige la siguiente a ejecutar dado el instante actual y el modelo activo
     // (el que está cargado/configurado ahora; 0 si ninguno). Devuelve false si
-    // no hay ninguna elegible -no hay pendientes, o todas son de clientes que ya
-    // están en su cuota-. Al elegir, la marca en vuelo.
-    bool pick(uint64_t now_ns, uint32_t active_model, Request &out);
+    // no hay ninguna elegible -no hay pendientes, todas son de clientes que ya
+    // están en su cuota, o de modelos sin capacidad-. Al elegir, la marca en
+    // vuelo.
+    //
+    // `model_available`, si no es nullptr, es un vector indexado por model_id:
+    // un cero (o un id fuera de rango) marca un modelo sin slots libres, cuyas
+    // solicitudes se saltan. Lo usa el despachador para no elegir trabajo que no
+    // podría lanzar. nullptr = todos disponibles.
+    bool pick(uint64_t now_ns, uint32_t active_model, Request &out,
+              const std::vector<uint8_t> *model_available = nullptr);
 
     // Notifica que una solicitud ya planificada terminó, liberando cuota del
     // cliente. `client_id` es el de la solicitud devuelta por pick.

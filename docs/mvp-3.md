@@ -3,9 +3,10 @@
 Estado: **piezas de lógica pura construidas y probadas; falta la integración con
 el daemon**, que necesita el dispositivo.
 
-Como en MVP 1 y 2, primero lo testeable sin el Hailo. MVP 3 tiene tres bloques
-device-independent, ya hechos, y la integración multicliente en el daemon, que
-es el trabajo con dispositivo.
+Como en MVP 1 y 2, primero lo testeable sin el Hailo. MVP 3 tiene cuatro
+bloques device-independent, ya hechos —incluido el despachador que los compone,
+validado de punta a punta con un backend simulado—, y la integración con el
+daemon real, que es el trabajo con dispositivo.
 
 ## Planificador (`scheduler/`)
 
@@ -46,18 +47,42 @@ sin que un manifiesto roto tumbe al resto. (48 comprobaciones.)
 
 Sin asignaciones en régimen (200 000 registros, 0 bytes). (41 comprobaciones.)
 
-## Lo que falta: integración multicliente en el daemon
+## Despachador (`engine/`)
 
-Necesita el dispositivo y es el cambio grande. El daemon de MVP 1 atiende a un
-cliente en línea; MVP 3 requiere:
+El corazón que compone las tres piezas anteriores. Dado el planificador, un
+backend por modelo, el trazado y las métricas, corre un bucle de despacho que
+arbitra sobre todos los clientes y modelos: `step(now)` cosecha finalizaciones,
+actualiza trazas y métricas, y lanza trabajo mientras haya solicitudes elegibles
+y capacidad. Sin hilos, sin cerrojos, sin asignaciones tras registrar backends.
 
+La inferencia está detrás de la interfaz `Backend`: el daemon real la implementa
+con un `HefSession` por modelo; las pruebas, con un mock que simula latencia. La
+prueba de integración valida las tres piezas juntas, sin el dispositivo:
+
+- dos clientes y dos modelos concurrentes, cada uno con su latencia;
+- la prioridad ordena las finalizaciones (9 → 7 → 5 → 1);
+- un cliente con cuota 1 completa 3 mientras otro con cuota 4 completa 9 en el
+  mismo intervalo: el lento no bloquea;
+- una solicitud de prioridad baja se rescata por envejecimiento;
+- cada solicitud es seguible de captura a resultado;
+- un fallo de backend se cuenta y libera la cuota del cliente.
+
+85 comprobaciones, cero asignaciones en régimen.
+
+## Lo que falta: integración con el daemon real
+
+La lógica de arbitraje ya está y validada; falta darle un cuerpo real. Necesita
+el dispositivo y es el cambio grande. El daemon de MVP 1 atiende a un cliente en
+línea; MVP 3 requiere:
+
+- Un `Backend` real: adaptador de `HefSession` a la interfaz del despachador,
+  con `run_async` por debajo. Es lo único con dispositivo que le queda al
+  despachador.
 - Cargar un registro de modelos al arranque (varios HEF).
 - Aceptar varios clientes concurrentes (bucle de aceptación con varias
-  conexiones, no en línea).
-- Un despachador central que arbitre con el `scheduler` sobre todos los
-  clientes y modelos, enrutando cada finalización a su cliente.
-- Cablear `TraceBuffer` y `MetricsTable` en el despacho, y exponerlos por
-  `p5hrtctl`.
+  conexiones, no en línea), cada uno con su segmento de memoria compartida,
+  todos alimentando el `Engine`.
+- Exponer `TraceBuffer` y `MetricsTable` por `p5hrtctl`.
 - Un benchmark multimodelo reproducible.
 
 Mejor hacerlo con el Hailo libre y con calma, no compitiendo con un soak.

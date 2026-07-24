@@ -83,7 +83,8 @@ bool Scheduler::submit(const Request &request)
     return false;
 }
 
-bool Scheduler::pick(uint64_t now_ns, uint32_t active_model, Request &out)
+bool Scheduler::pick(uint64_t now_ns, uint32_t active_model, Request &out,
+                     const std::vector<uint8_t> *model_available)
 {
     const Slot *best = nullptr;
     uint64_t best_priority = 0;
@@ -96,6 +97,13 @@ bool Scheduler::pick(uint64_t now_ns, uint32_t active_model, Request &out)
         // bloquea a los demás, que siguen siendo elegibles.
         if (client_in_flight(slot.request.client_id) >= client_quota(slot.request.client_id)) {
             continue;
+        }
+        // Saltar modelos sin capacidad de lanzar ahora mismo.
+        if (model_available != nullptr) {
+            const uint32_t model = slot.request.model_id;
+            if (model >= model_available->size() || (*model_available)[model] == 0) {
+                continue;
+            }
         }
 
         const uint64_t priority = effective_priority(slot.request, now_ns, active_model);
