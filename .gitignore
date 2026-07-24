@@ -29,3 +29,4 @@ __pycache__/
 *.npy
 *.random-backup
 *.onnx.data
+hailort*.log
