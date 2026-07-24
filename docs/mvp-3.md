@@ -1,7 +1,10 @@
 # MVP 3 — Runtime multimodelo
 
 Estado: **completo.** Todos los criterios de salida cumplidos y validados en
-el dispositivo. Queda, como limpieza, consolidar `p5hrtd` y `p5hrtd-mm`.
+el dispositivo. La limpieza también está hecha: un único daemon `p5hrtd`
+(`apps/daemon`) subsume al de un modelo de MVP 1, y cada sesión admite varios
+trabajos en vuelo con rebinding por solicitud (cada solicitud lleva su slot
+como token, y la binding de ese slot apunta a la arena del cliente).
 
 Como en MVP 1 y 2, primero lo testeable sin el Hailo. MVP 3 tiene cuatro
 bloques device-independent, ya hechos —incluido el despachador que los compone,
@@ -69,7 +72,7 @@ prueba de integración valida las tres piezas juntas, sin el dispositivo:
 
 85 comprobaciones, cero asignaciones en régimen.
 
-## El daemon multicliente (`apps/mmdaemon`, `p5hrtd-mm`)
+## El daemon multicliente (`apps/daemon`, `p5hrtd`)
 
 El cuerpo real que da vida a las piezas anteriores. Varios clientes
 concurrentes, cada uno con su sesión (segmento y modelo), atendidos por un único
@@ -88,9 +91,12 @@ Validado en el dispositivo: dos clientes concurrentes sobre el modelo de
 telemetría completan 800 inferencias cada uno, 0 fallos, huella de salida
 idéntica a la ejecución directa byte a byte, ~1025 fps cada uno (2050 agregados).
 
-Primera versión con **un trabajo en vuelo por sesión** (slot 0, cuya binding
-apunta a la arena del cliente). El rebinding por solicitud para varios en vuelo
-es una optimización de Beta 2.
+**Varios trabajos en vuelo por sesión**, con rebinding por solicitud: cada
+envío del cliente lleva su slot como token, y la binding de ese slot apunta a la
+arena de ese slot. Al completar, el daemon devuelve el mismo slot al cliente
+para que lea el buffer correcto. Validado en el dispositivo con dos clientes a
+3 en vuelo cada uno sobre modelos distintos, 0 fallos, huellas estables
+(`scripts/mm-inflight-test.sh`).
 
 ### Tres bugs cazados en el dispositivo
 
@@ -110,10 +116,16 @@ con un cliente lento al lado). `p5hrtctl traces` sigue cada muestra;
 `p5hrtctl metrics` da los contadores. Soak multimodelo con RSS plano
 (`docs/baseline/soak-mm.txt`).
 
-## Lo que queda, como limpieza
+## Consolidación (hecha)
 
-Consolidar `p5hrtd` y `p5hrtd-mm` en un solo daemon: el multicliente subsume al
-de un modelo. Es refactor, no funcionalidad nueva.
+Un solo daemon: `apps/daemon` produce `p5hrtd`, que subsume al de un modelo de
+MVP 1. El antiguo modo `--hef` (HEF crudo sin manifiesto) se retira; en el
+runtime multimodelo todo modelo se describe con un manifiesto, y `--models DIR`
+es la única entrada. Un cliente sin nombre de modelo recibe el único cargado.
+`scripts/mvp1-verify.sh` corre ahora contra el daemon consolidado con el modelo
+de telemetría y pasa entero: resultado idéntico a la ejecución directa,
+sobrecarga por debajo del 10%, supervivencia a la muerte de un cliente, segundo
+cliente atendido y cierre limpio con SIGTERM.
 
 ## Criterio de salida
 

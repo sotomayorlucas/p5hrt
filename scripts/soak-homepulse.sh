@@ -13,6 +13,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build="${repo_root}/build"
 out_dir="${repo_root}/docs/baseline"
 hef="${repo_root}/models/telemetry/telemetry.hef"
+models="${repo_root}/models/telemetry"
 sock="$(mktemp -u /tmp/p5hrtd-hp-XXXX.sock)"
 duration="${1:-10800}" # 3 horas por defecto
 
@@ -35,7 +36,7 @@ ninja -C "${build}" p5hrtd homepulse >/dev/null
 daemon="${build}/apps/daemon/p5hrtd"
 homepulse="${build}/apps/homepulse/homepulse"
 
-"${daemon}" --hef "${hef}" --socket "${sock}" --affinity 3 --mode 0600 2>"${daemon_log}" &
+"${daemon}" --models "${models}" --socket "${sock}" --affinity 3 --mode 0600 2>"${daemon_log}" &
 dpid=$!
 cleanup() {
     kill "${hpid:-}" "${dpid}" 2>/dev/null
@@ -51,7 +52,7 @@ fi
 
 started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-"${homepulse}" --socket "${sock}" --interval-ms 100 --profile latency \
+"${homepulse}" --socket "${sock}" --model telemetry-v1 --interval-ms 100 --profile latency \
     --capture-cpu 1 --process-cpu 2 --duration "${duration}" >"${hp_out}" 2>&1 &
 hpid=$!
 

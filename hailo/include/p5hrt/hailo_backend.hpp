@@ -28,7 +28,7 @@ public:
     uint32_t capacity() const override { return static_cast<uint32_t>(slots_.size()); }
     uint32_t in_flight() const override { return in_flight_.load(std::memory_order_relaxed); }
 
-    bool launch(uint64_t request_id, uint64_t submit_ns) override;
+    bool launch(uint64_t request_id, uint32_t token, uint64_t submit_ns) override;
     size_t poll(engine::Completion *out, size_t max) override;
 
     HefSession &session() { return *session_; }

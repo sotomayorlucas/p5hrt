@@ -27,19 +27,13 @@ HailoBackend::~HailoBackend()
     }
 }
 
-bool HailoBackend::launch(uint64_t request_id, uint64_t submit_ns)
+bool HailoBackend::launch(uint64_t request_id, uint32_t token, uint64_t submit_ns)
 {
-    // Buscar un slot libre.
-    uint32_t slot = 0;
-    bool found = false;
-    for (uint32_t i = 0; i < slots_.size(); ++i) {
-        if (!slots_[i].busy) {
-            slot = i;
-            found = true;
-            break;
-        }
-    }
-    if (!found) {
+    // El token es el slot donde el cliente puso su tensor: se corre esa binding
+    // concreta, que apunta a la arena del cliente. Un slot ocupado sería un error
+    // del cliente (reusó un slot en vuelo); se rechaza en vez de pisar el tensor.
+    const uint32_t slot = token;
+    if (slot >= slots_.size() || slots_[slot].busy) {
         return false;
     }
 

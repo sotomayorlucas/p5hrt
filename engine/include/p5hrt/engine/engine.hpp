@@ -21,6 +21,7 @@ struct Submission {
     uint64_t capture_ns = 0;  // origen de la muestra, en el cliente
     uint64_t enqueue_ns = 0;  // llegada al runtime
     uint64_t deadline_ns = 0; // 0 = sin plazo
+    uint32_t token = 0;       // opaco; el daemon lo usa como slot de la arena
 };
 
 // Despachador multimodelo: el corazón de MVP 3. Ata el planificador, los
@@ -91,6 +92,7 @@ private:
         uint64_t enqueue_ns = 0;
         uint64_t schedule_ns = 0;
         uint64_t submit_ns = 0;
+        uint32_t token = 0;
     };
 
     Backend *backend_for(uint32_t model_id) const;

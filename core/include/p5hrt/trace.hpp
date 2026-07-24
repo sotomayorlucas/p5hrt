@@ -14,7 +14,8 @@ struct TraceRecord {
     uint32_t client_id = 0;
     uint32_t model_id = 0;
     uint8_t priority = 0;
-    int32_t status = 0; // 0 = éxito
+    int32_t status = 0;  // 0 = éxito
+    uint32_t token = 0;  // opaco para el Engine; el daemon lo usa como slot/arena
 
     uint64_t capture_ns = 0;  // origen de la muestra, en el cliente
     uint64_t enqueue_ns = 0;  // llegada al runtime

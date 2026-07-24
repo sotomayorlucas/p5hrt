@@ -23,7 +23,7 @@ public:
     uint32_t capacity() const override { return capacity_; }
     uint32_t in_flight() const override { return static_cast<uint32_t>(in_flight_.size()); }
 
-    bool launch(uint64_t request_id, uint64_t submit_ns) override
+    bool launch(uint64_t request_id, uint32_t /*token*/, uint64_t submit_ns) override
     {
         if (in_flight_.size() >= capacity_) {
             return false;

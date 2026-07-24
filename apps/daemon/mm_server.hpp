@@ -17,7 +17,7 @@
 namespace p5hrt::mm {
 
 struct ServerOptions {
-    std::string socket_path = "/run/p5hrt/p5hrtd-mm.sock";
+    std::string socket_path = "/run/p5hrt/p5hrtd.sock";
     std::string models_dir = "models";
     unsigned socket_mode = 0660;
     int dispatch_affinity_cpu = -1;

@@ -15,7 +15,8 @@ set -uo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build="${repo_root}/build"
 out_dir="${repo_root}/docs/baseline"
-hef="/usr/share/hailo-models/yolov6n_h8l.hef"
+hef="${repo_root}/models/telemetry/telemetry.hef"
+models="${repo_root}/models/telemetry"
 sock="$(mktemp -u /tmp/p5hrtd-soak-XXXX.sock)"
 duration="${1:-3600}"
 in_flight="${2:-4}"
@@ -34,7 +35,7 @@ ninja -C "${build}" p5hrtd p5hrt-bench-client >/dev/null
 daemon="${build}/apps/daemon/p5hrtd"
 client="${build}/apps/client/p5hrt-bench-client"
 
-"${daemon}" --hef "${hef}" --socket "${sock}" --affinity 3 --mode 0600 2>"${client_out}.daemon" &
+"${daemon}" --models "${models}" --socket "${sock}" --affinity 3 --mode 0600 2>"${client_out}.daemon" &
 dpid=$!
 cleanup() {
     kill "${dpid}" 2>/dev/null
@@ -54,7 +55,7 @@ started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 rss_of() { awk '/VmRSS/{print $2}' "/proc/${dpid}/status" 2>/dev/null; }
 
 # Cliente en segundo plano; mientras corre, se muestrea el RSS del daemon.
-"${client}" --socket "${sock}" --duration "${duration}" --warmup 300 --in-flight "${in_flight}" \
+"${client}" --socket "${sock}" --model telemetry-v1 --duration "${duration}" --warmup 300 --in-flight "${in_flight}" \
     >"${client_out}" 2>&1 &
 cpid=$!
 

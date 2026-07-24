@@ -27,9 +27,12 @@ public:
     virtual uint32_t capacity() const = 0;
     virtual uint32_t in_flight() const = 0;
 
-    // Lanza la inferencia de una solicitud. El backend sabe dónde está su tensor
-    // (en el daemon, la arena del cliente). Devuelve false si no pudo lanzar.
-    virtual bool launch(uint64_t request_id, uint64_t submit_ns) = 0;
+    // Lanza la inferencia de una solicitud. `token` es opaco para el
+    // despachador y lo elige quien envía: el daemon lo usa como el slot -y por
+    // tanto la arena del cliente- donde está el tensor de esta solicitud. Así una
+    // sesión puede tener varios trabajos en vuelo, cada uno en su slot. Devuelve
+    // false si no pudo lanzar.
+    virtual bool launch(uint64_t request_id, uint32_t token, uint64_t submit_ns) = 0;
 
     // Drena hasta `max` finalizaciones listas hacia `out`. Devuelve cuántas.
     virtual size_t poll(Completion *out, size_t max) = 0;

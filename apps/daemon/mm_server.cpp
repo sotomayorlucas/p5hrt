@@ -21,7 +21,7 @@ namespace {
 
 void log_line(const std::string &message)
 {
-    const std::string line = "p5hrtd-mm: " + message + "\n";
+    const std::string line = "p5hrtd: " + message + "\n";
     [[maybe_unused]] ssize_t n = ::write(STDERR_FILENO, line.data(), line.size());
 }
 
@@ -119,12 +119,16 @@ bool Server::open_session(int socket, const ipc::ReceivedMessage &message, std::
     session->model_name = model_name;
     session->priority = request->priority == 0 ? manifest->default_priority : request->priority;
 
-    // Un trabajo en vuelo por sesion en esta primera version: slot 0, cuya
-    // binding apunta a la arena del cliente. El rebinding por solicitud para
-    // varios en vuelo es una optimizacion de Beta 2.
-    session->granted_slots = 1;
-    session->granted_in_flight = 1;
-    const uint32_t ring_capacity = round_up_pow2(4);
+    // Varios trabajos en vuelo por sesion: cada solicitud lleva su slot como
+    // token, y la binding de ese slot apunta a la arena del cliente. Se concede
+    // lo que pida, acotado; la profundidad util es 3-5 (MVP 0).
+    constexpr uint32_t kMaxInFlight = 8;
+    session->granted_in_flight =
+        request->requested_in_flight == 0 ? 1
+        : (request->requested_in_flight > kMaxInFlight ? kMaxInFlight
+                                                       : request->requested_in_flight);
+    session->granted_slots = session->granted_in_flight + 1; // un hueco de margen
+    const uint32_t ring_capacity = round_up_pow2(session->granted_slots * 2);
 
     ipc::SegmentLayout layout{};
     if (!ipc::compute_layout(session->granted_slots, ring_capacity, manifest->input_bytes,
@@ -371,6 +375,7 @@ void Server::dispatch_loop()
                     s.priority = session->priority;
                     s.capture_ns = entry.enqueue_ns;
                     s.enqueue_ns = now;
+                    s.token = entry.slot; // slot -y arena- de esta solicitud
                     engine_->submit(s);
                     made_progress = true;
                 }
@@ -469,7 +474,7 @@ bool Server::run(std::string &error)
         }
         MmSession &session = *it->second;
         ipc::CompleteEntry ce{};
-        ce.slot = 0;
+        ce.slot = r.token; // el slot que el cliente uso para esta solicitud
         ce.sequence = static_cast<uint32_t>(r.request_id & 0xFFFFFFFFULL);
         ce.status = r.status;
         ce.enqueue_ns = r.capture_ns;

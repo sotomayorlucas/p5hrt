@@ -102,6 +102,7 @@ bool Engine::submit(const Submission &submission)
     state->enqueue_ns = submission.enqueue_ns;
     state->schedule_ns = 0;
     state->submit_ns = 0;
+    state->token = submission.token;
     metrics_.on_submit(submission.client_id, submission.model_id);
     return true;
 }
@@ -130,6 +131,7 @@ Engine::StepResult Engine::step(uint64_t now_ns)
                 record.model_id = state->model_id;
                 record.priority = state->priority;
                 record.status = completion.status;
+                record.token = state->token;
                 record.capture_ns = state->capture_ns;
                 record.enqueue_ns = state->enqueue_ns;
                 record.schedule_ns = state->schedule_ns;
@@ -180,7 +182,7 @@ Engine::StepResult Engine::step(uint64_t now_ns)
         }
         state->schedule_ns = now_ns;
         state->submit_ns = now_ns;
-        if (!backend->launch(request.id, now_ns)) {
+        if (!backend->launch(request.id, state->token, now_ns)) {
             // Fallo al lanzar pese a la disponibilidad. Se cuenta como
             // finalización con error, que libera la cuota que pick reservó al
             // cliente, y se marca el modelo lleno para no reintentar en bucle.
@@ -190,6 +192,7 @@ Engine::StepResult Engine::step(uint64_t now_ns)
             record.model_id = state->model_id;
             record.priority = state->priority;
             record.status = -1;
+            record.token = state->token;
             record.capture_ns = state->capture_ns;
             record.enqueue_ns = state->enqueue_ns;
             record.schedule_ns = now_ns;

@@ -9,7 +9,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build="${repo_root}/build"
 run_dir="$(mktemp -d)"
 sock="${run_dir}/p5hrtd.sock"
-hef="/usr/share/hailo-models/yolov6n_h8l.hef"
+hef="${repo_root}/models/telemetry/telemetry.hef"
+models="${repo_root}/models/telemetry"
 direct="${build}/bench/direct/p5hrt-direct"
 daemon="${build}/apps/daemon/p5hrtd"
 client="${build}/apps/client/p5hrt-bench-client"
@@ -28,13 +29,13 @@ direct_fps=$("${direct}" --hef "${hef}" --frames 1000 --warmup 150 --async-only 
 echo "  referencia huella=${ref}  direct fps=${direct_fps}"
 
 note "arrancar daemon"
-"${daemon}" --hef "${hef}" --socket "${sock}" --affinity 3 --mode 0600 2>"${run_dir}/daemon.log" &
+"${daemon}" --models "${models}" --socket "${sock}" --affinity 3 --mode 0600 2>"${run_dir}/daemon.log" &
 dpid=$!
 for _ in $(seq 1 50); do [ -S "${sock}" ] && break; sleep 0.1; done
 kill -0 "${dpid}" 2>/dev/null && echo "  daemon vivo (pid ${dpid})" || { echo "  FALLO: el daemon no arranco"; cat "${run_dir}/daemon.log"; exit 1; }
 
 note "inferencia por el daemon y comparacion de huella"
-out=$("${client}" --socket "${sock}" --frames 1000 --warmup 150 --in-flight 3 2>&1)
+out=$("${client}" --socket "${sock}" --model telemetry-v1 --frames 1000 --warmup 150 --in-flight 3 2>&1)
 echo "${out}" | sed 's/^/  /'
 got=$(echo "${out}" | grep -oE 'huella de salida   [0-9a-f]+' | grep -oE '[0-9a-f]+$')
 daemon_fps=$(echo "${out}" | awk '/throughput/{print $2}')
@@ -49,7 +50,7 @@ fi
 
 note "muerte del cliente sin derribar el daemon"
 # Cliente de larga duracion, matado a lo bruto a mitad.
-"${client}" --socket "${sock}" --duration 10 --warmup 50 --in-flight 3 >/dev/null 2>&1 &
+"${client}" --socket "${sock}" --model telemetry-v1 --duration 10 --warmup 50 --in-flight 3 >/dev/null 2>&1 &
 victim=$!
 sleep 2
 kill -9 "${victim}" 2>/dev/null
@@ -58,7 +59,7 @@ sleep 1
 kill -0 "${dpid}" 2>/dev/null && echo "  daemon sigue vivo tras el kill -9 del cliente" || { echo "  FALLO: el daemon murio con el cliente"; fail=1; }
 
 note "segundo cliente despues de la muerte del primero"
-out2=$("${client}" --socket "${sock}" --frames 300 --warmup 100 --in-flight 3 2>&1)
+out2=$("${client}" --socket "${sock}" --model telemetry-v1 --frames 300 --warmup 100 --in-flight 3 2>&1)
 got2=$(echo "${out2}" | grep -oE 'huella de salida   [0-9a-f]+' | grep -oE '[0-9a-f]+$')
 fps2=$(echo "${out2}" | awk '/throughput/{print $2}')
 echo "  segundo cliente: huella=${got2} fps=${fps2}"

@@ -15,16 +15,16 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build="${build:-${repo_root}/build}"
 models="${repo_root}/models/telemetry"
 out="${repo_root}/docs/baseline/mm-benchmark.txt"
-sock="$(mktemp -u /tmp/p5hrtd-mm-bench-XXXX.sock)"
+sock="$(mktemp -u /tmp/p5hrtd-bench-XXXX.sock)"
 
-daemon="${build}/apps/mmdaemon/p5hrtd-mm"
+daemon="${build}/apps/daemon/p5hrtd"
 client="${build}/apps/client/p5hrt-bench-client"
 ctl="${build}/apps/client/p5hrtctl"
 
 if [[ ! -f "${build}/build.ninja" ]]; then
     cmake -S "${repo_root}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 fi
-ninja -C "${build}" p5hrtd-mm p5hrt-bench-client p5hrtctl >/dev/null
+ninja -C "${build}" p5hrtd p5hrt-bench-client p5hrtctl >/dev/null
 
 fps_of() { grep -oE 'throughput +[0-9.]+' "$1" | grep -oE '[0-9.]+$'; }
 fp_of() { grep -oE 'huella de salida +[0-9a-f]+' "$1" | grep -oE '[0-9a-f]+$'; }

@@ -43,6 +43,7 @@ enum class Profile { Latency, Balanced, Throughput };
 
 struct Options {
     std::string socket_path = "/run/p5hrt/p5hrtd.sock";
+    std::string model;          // vacio: el unico modelo cargado en el daemon
     double interval_ms = 100.0; // cadencia de captura (10 Hz por defecto)
     bool stress = false;        // captura tan rápido como se pueda
     Profile profile = Profile::Latency;
@@ -222,6 +223,7 @@ void print_usage(std::FILE *out)
                  "HomePulse - clasificador de telemetria por p5hrtd\n\n"
                  "Uso: homepulse [opciones]\n\n"
                  "  --socket RUTA     Socket del daemon (/run/p5hrt/p5hrtd.sock).\n"
+                 "  --model NOMBRE    Modelo a usar (vacio: el unico cargado).\n"
                  "  --interval-ms N   Cadencia de captura en ms (100 = 10 Hz).\n"
                  "  --stress          Alimenta ventanas a maxima velocidad (estres del motor).\n"
                  "  --profile P       latency | balanced | throughput.\n"
@@ -252,6 +254,8 @@ int main(int argc, char **argv)
             options.stress = true;
         } else if (arg == "--socket") {
             options.socket_path = next("--socket");
+        } else if (arg == "--model") {
+            options.model = next("--model");
         } else if (arg == "--interval-ms") {
             options.interval_ms = std::stod(std::string(next("--interval-ms")));
         } else if (arg == "--duration") {
@@ -290,7 +294,7 @@ int main(int argc, char **argv)
         std::fprintf(stderr, "homepulse: no se pudo conectar: %s\n", error.c_str());
         return 1;
     }
-    if (!client.open_session(in_flight + 1, in_flight, error)) {
+    if (!client.open_session(in_flight + 1, in_flight, error, options.model)) {
         std::fprintf(stderr, "homepulse: no se pudo abrir la sesion: %s\n", error.c_str());
         return 1;
     }
@@ -304,7 +308,7 @@ int main(int argc, char **argv)
                      "homepulse: el daemon tiene cargado un modelo incompatible.\n"
                      "  esperado: entrada %" PRIu64 " bytes, salida %u bytes\n"
                      "  daemon:   entrada %" PRIu64 " bytes, salida %" PRIu64 " bytes\n"
-                     "  Arranca p5hrtd con --hef models/telemetry/telemetry.hef\n",
+                     "  Arranca p5hrtd con --models models/telemetry\n",
                      expect_in, kClasses, client.input_size(), client.output_size());
         return 1;
     }
