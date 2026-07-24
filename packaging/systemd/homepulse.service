@@ -1,0 +1,30 @@
+[Unit]
+Description=HomePulse: clasificador local de telemetría sobre P5HRT
+After=p5hrtd.service
+Requires=p5hrtd.service
+
+[Service]
+Type=simple
+User=p5hrt
+Group=p5hrt
+
+# Comparte /var/lib/p5hrt con el daemon: ahí escribe su registro de eventos.
+StateDirectory=p5hrt
+
+ExecStart=/usr/bin/homepulse --socket /run/p5hrt/p5hrtd.sock --model telemetry-v1 \
+    --log-path /var/lib/p5hrt/homepulse.eventlog
+Restart=on-failure
+RestartSec=2
+
+# Endurecimiento. Lee /proc y /sys (telemetría) -que siguen accesibles bajo
+# ProtectSystem=strict- y escribe solo en /var/lib/p5hrt.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

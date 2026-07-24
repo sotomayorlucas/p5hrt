@@ -108,6 +108,33 @@ la línea temporal del registro con las métricas del runtime del daemon
 marcado interactivo. El contrato de datos -registro de eventos + correcciones-
 ya está fijado.
 
+## 5. Instalación con systemd
+
+Instalación funcional en una Pi limpia que sobrevive a un reinicio, sin
+contenedores (criterios de salida: se instala en una Pi limpia; arranca tras
+reiniciar). No es el paquete Debian pulido -eso es el Release Candidate-.
+
+En `packaging/`: dos unidades systemd (`p5hrtd.service`, `homepulse.service`) y
+`install.sh`/`uninstall.sh`. systemd crea `/run/p5hrt` (socket) y
+`/var/lib/p5hrt` (modelos y registro de eventos) con el dueño correcto; el daemon
+ya no depende de que exista el directorio. Las unidades corren como el usuario de
+sistema `p5hrt`, con endurecimiento (`ProtectSystem=strict`, `NoNewPrivileges`,
+`PrivateTmp`…) y acceso solo al `/dev/hailo0`. El acceso al Hailo va por la regla
+udev que lo deja en 0666, sin grupo especial.
+
+Los modelos se instalan en `/var/lib/p5hrt/models`: actualizar el modelo es
+reemplazar el HEF y el manifiesto y reiniciar el servicio, sin recompilar ni
+reinstalar el daemon (criterio: actualizar el modelo no exige recompilar el
+daemon). La afinidad de CPU y el aislamiento de núcleo quedan comentados en la
+unidad, para Beta 2.
+
+Validado hasta donde se puede sin tocar el sistema: `systemd-analyze verify`
+acepta ambas unidades (solo avisa de que los binarios aún no están en `/usr/bin`,
+lo que la instalación resuelve) y `bash -n` los guiones. Las líneas de `ExecStart`
+usan las mismas opciones ya validadas en el dispositivo. La prueba real
+-`sudo ./packaging/install.sh` y reiniciar- modifica el sistema y la hace el
+operador.
+
 ## Criterios de salida
 
 Beta 1 termina cuando HomePulse se instala en una Pi limpia, arranca tras

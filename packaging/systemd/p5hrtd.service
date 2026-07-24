@@ -1,0 +1,39 @@
+[Unit]
+Description=P5HRT runtime daemon (inferencia sobre Hailo)
+After=network-online.target
+Wants=network-online.target
+# El Hailo debe estar presente; si no, el daemon falla y systemd reintenta.
+
+[Service]
+Type=simple
+User=p5hrt
+Group=p5hrt
+
+# systemd crea /run/p5hrt (socket) y /var/lib/p5hrt (modelos, registros) con el
+# dueño correcto, y limpia /run al parar. El daemon no crea directorios.
+RuntimeDirectory=p5hrt
+RuntimeDirectoryMode=0755
+StateDirectory=p5hrt
+
+ExecStart=/usr/bin/p5hrtd --socket /run/p5hrt/p5hrtd.sock --models /var/lib/p5hrt/models --mode 0660
+Restart=on-failure
+RestartSec=2
+
+# Endurecimiento: sin privilegios nuevos, sistema de solo lectura salvo lo suyo,
+# sin /home ni /tmp compartido. Solo se abre el dispositivo Hailo.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+RestrictSUIDSGID=true
+DeviceAllow=/dev/hailo0 rw
+
+# Aislamiento de núcleo y afinidad de CPU para el camino crítico: Beta 2. Ver
+# docs/beta-1.md y la memoria de "obsesión con el hardware". Cuando el core 3
+# esté aislado (isolcpus/nohz_full), fijar aquí:
+#   CPUAffinity=3
+
+[Install]
+WantedBy=multi-user.target
