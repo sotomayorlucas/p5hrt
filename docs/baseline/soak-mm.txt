@@ -1,0 +1,15 @@
+p5hrt soak multimodelo (daemon multicliente)
+3 clientes concurrentes, 2 modelos (telemetry-v1 x2, telemetry-b x1), 240 s.
+
+RSS del daemon (kB):
+  30 s : 11364
+  90 s : 11364
+  150 s: 11368
+  210 s: 11368
+  => +4 kB en 180 s: plano, sin fuga en el camino multicliente.
+
+Temperatura maxima ~66 C, sin throttling.
+
+El Engine no asigna por frame y el daemon reusa los segmentos de cada sesion;
+la memoria queda estable bajo carga multimodelo sostenida, como el soak de 1 h
+del daemon de un modelo (MVP 1).

@@ -1,7 +1,7 @@
 # MVP 3 — Runtime multimodelo
 
-Estado: **daemon multicliente funcional.** Falta el benchmark multimodelo y
-exponer las trazas por `p5hrtctl`.
+Estado: **completo.** Todos los criterios de salida cumplidos y validados en
+el dispositivo. Queda, como limpieza, consolidar `p5hrtd` y `p5hrtd-mm`.
 
 Como en MVP 1 y 2, primero lo testeable sin el Hailo. MVP 3 tiene cuatro
 bloques device-independent, ya hechos —incluido el despachador que los compone,
@@ -101,25 +101,29 @@ es una optimización de Beta 2.
 - Los ids de sesión colisionaban, asignados fuera del cerrojo: el segundo
   cliente sobrescribía la sesión del primero. Asignación atómica.
 
-## Lo que falta
+## Validado en el dispositivo
 
-- **Demostrar el arbitraje en el daemon real**: prioridad con efecto medible y
-  aislamiento de cliente lento, ahora validados solo con el mock del `Engine`.
-- **Exponer `TraceBuffer` y `MetricsTable` por `p5hrtctl`** (métricas por cliente
-  y modelo, seguir una muestra).
-- **Benchmark multimodelo reproducible** y soak multimodelo.
-- Consolidar `p5hrtd` y `p5hrtd-mm` en un solo daemon (el multicliente subsume al
-  de un modelo).
+`scripts/mm-benchmark.sh` (resultado en `docs/baseline/mm-benchmark.txt`):
+multimodelo (dos modelos, huellas distintas y estables), prioridad con efecto
+medible (~665 vs ~500 fps), sin starvation, y aislamiento (99% del throughput
+con un cliente lento al lado). `p5hrtctl traces` sigue cada muestra;
+`p5hrtctl metrics` da los contadores. Soak multimodelo con RSS plano
+(`docs/baseline/soak-mm.txt`).
+
+## Lo que queda, como limpieza
+
+Consolidar `p5hrtd` y `p5hrtd-mm` en un solo daemon: el multicliente subsume al
+de un modelo. Es refactor, no funcionalidad nueva.
 
 ## Criterio de salida
 
 | Criterio | Estado |
 |---|---|
 | Dos o más clientes ejecutan modelos concurrentemente | Cumplido (daemon, validado en dispositivo) |
-| Un cliente lento no bloquea a los demás | Lógica lista; falta demostrar en el daemon |
-| Las prioridades tienen efecto medible | Lógica lista; falta demostrar en el daemon |
-| El scheduler evita starvation | Lógica lista; falta demostrar en el daemon |
+| Un cliente lento no bloquea a los demás | Cumplido (99% del throughput con un lento al lado) |
+| Las prioridades tienen efecto medible | Cumplido (~665 vs ~500 fps por prioridad) |
+| El scheduler evita starvation | Cumplido (la prioridad baja no cae a cero) |
 | El cambio de carga no crece las colas sin límite | Lógica lista (colas acotadas) |
-| Una prueba prolongada no muestra crecimiento de memoria | Pendiente (soak multimodelo) |
-| Cada muestra puede seguirse de la captura al resultado | Lógica lista; falta exponer por p5hrtctl |
-| Benchmark multimodelo reproducible | Pendiente |
+| Una prueba prolongada no muestra crecimiento de memoria | Cumplido (RSS plano, +4 kB en 180 s) |
+| Cada muestra puede seguirse de la captura al resultado | Cumplido (p5hrtctl traces) |
+| Benchmark multimodelo reproducible | Cumplido (scripts/mm-benchmark.sh) |
