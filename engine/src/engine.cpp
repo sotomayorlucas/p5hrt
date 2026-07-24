@@ -20,11 +20,18 @@ void Engine::add_backend(Backend *backend)
     if (id >= backends_.size()) {
         backends_.resize(id + 1, nullptr);
         model_available_.resize(id + 1, 0);
+        backend_capacity_.resize(id + 1, 0);
     }
     backends_[id] = backend;
     // Espacio de estado para los trabajos en vuelo de este modelo, además de los
-    // pendientes.
-    requests_.resize(requests_.size() + backend->capacity());
+    // pendientes. Idempotente por ranura: solo se amplía cuando esta ranura pide
+    // más capacidad que en cualquier uso anterior, así reusar un model_id de una
+    // sesión cerrada no crece el pool.
+    const uint32_t capacity = backend->capacity();
+    if (capacity > backend_capacity_[id]) {
+        requests_.resize(requests_.size() + (capacity - backend_capacity_[id]));
+        backend_capacity_[id] = capacity;
+    }
 }
 
 void Engine::remove_backend(uint32_t model_id)

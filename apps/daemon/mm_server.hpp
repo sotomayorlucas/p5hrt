@@ -50,6 +50,12 @@ private:
     bool open_session(int socket, const ipc::ReceivedMessage &message, std::string &error,
                       uint32_t *out_id);
     void close_session(uint32_t id);
+
+    // Asigna un model_id/id de sesion reusando el de sesiones cerradas, para que
+    // backends_ y las pasadas de step() del Engine queden acotados por la
+    // concurrencia maxima y no crezcan con el total de sesiones (churn).
+    uint32_t allocate_session_id();
+    void release_session_id(uint32_t id);
     void reply_metrics(int socket);
     void reply_traces(int socket);
 
@@ -63,7 +69,9 @@ private:
     std::mutex mutex_; // protege engine_ y sessions_
     std::unique_ptr<engine::Engine> engine_;
     std::map<uint32_t, std::unique_ptr<MmSession>> sessions_;
-    std::atomic<uint32_t> next_session_id_{1};
+    std::mutex id_mutex_;             // protege el asignador de ids
+    std::vector<uint32_t> free_ids_;  // ids de sesiones cerradas, para reusar
+    uint32_t next_new_id_ = 1;        // siguiente id nunca usado
     uint64_t start_ns_ = 0; // marca de arranque, para el uptime de las métricas
 
     std::mutex clients_mutex_; // protege client_sockets_

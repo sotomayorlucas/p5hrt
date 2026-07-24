@@ -107,6 +107,12 @@ private:
     std::vector<Backend *> backends_;      // indexado por model_id
     std::vector<RequestState> requests_;   // pool de estado por solicitud en vuelo
     std::vector<uint8_t> model_available_; // reusado por step; indexado por model_id
+    // Capacidad ya contabilizada en requests_ por cada model_id (marca de agua).
+    // add_backend solo crece el pool cuando una ranura pide MAS que nunca, así
+    // reañadir el mismo model_id (sesiones que reusan ranura) no lo hace crecer
+    // sin límite. remove_backend no encoge: la marca de agua queda acotada por la
+    // concurrencia máxima, no por el total de sesiones.
+    std::vector<uint32_t> backend_capacity_;
     std::vector<Completion> completions_;  // buffer de cosecha, reusado
 
     uint32_t active_model_ = 0;

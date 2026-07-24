@@ -38,6 +38,23 @@ uint32_t round_up_pow2(uint32_t value)
 
 Server::Server(ServerOptions options) : options_(std::move(options)) {}
 
+uint32_t Server::allocate_session_id()
+{
+    std::lock_guard<std::mutex> lock(id_mutex_);
+    if (!free_ids_.empty()) {
+        const uint32_t id = free_ids_.back();
+        free_ids_.pop_back();
+        return id;
+    }
+    return next_new_id_++;
+}
+
+void Server::release_session_id(uint32_t id)
+{
+    std::lock_guard<std::mutex> lock(id_mutex_);
+    free_ids_.push_back(id);
+}
+
 Server::~Server()
 {
     if (dispatcher_.joinable()) {
@@ -114,7 +131,20 @@ bool Server::open_session(int socket, const ipc::ReceivedMessage &message, std::
     }
 
     auto session = std::make_unique<MmSession>();
-    session->id = next_session_id_.fetch_add(1, std::memory_order_relaxed);
+    session->id = allocate_session_id();
+    // Si open_session falla antes de registrar la sesion, el id vuelve al pool.
+    bool session_committed = false;
+    struct IdReleaser {
+        Server *server;
+        uint32_t id;
+        const bool *committed;
+        ~IdReleaser()
+        {
+            if (!*committed) {
+                server->release_session_id(id);
+            }
+        }
+    } id_releaser{this, session->id, &session_committed};
     session->socket = socket;
     session->model_name = model_name;
     session->priority = request->priority == 0 ? manifest->default_priority : request->priority;
@@ -203,6 +233,7 @@ bool Server::open_session(int socket, const ipc::ReceivedMessage &message, std::
         engine_->add_backend(session->backend.get());
         engine_->set_client_quota(id, session->granted_in_flight);
         sessions_[id] = std::move(session);
+        session_committed = true; // ya registrada: el id se libera al retirarla
     }
 
     if (!ipc::send_message(socket, ipc::MessageType::SessionReady, &ready, sizeof(ready), fds, 3,
@@ -393,8 +424,10 @@ void Server::dispatch_loop()
             for (auto it = sessions_.begin(); it != sessions_.end();) {
                 MmSession &session = *it->second;
                 if (session.closing && session.backend->in_flight() == 0) {
-                    engine_->remove_backend(session.id);
+                    const uint32_t freed = session.id;
+                    engine_->remove_backend(freed);
                     it = sessions_.erase(it);
+                    release_session_id(freed); // el id vuelve al pool para reusarse
                 } else {
                     ++it;
                 }
