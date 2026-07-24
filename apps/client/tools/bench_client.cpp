@@ -12,6 +12,8 @@
 #include "p5hrt/stats.hpp"
 #include "p5hrt/tensor_hash.hpp"
 
+#include <ctime>
+
 #include <charconv>
 #include <cstdio>
 #include <cstring>
@@ -41,6 +43,7 @@ struct Options {
     size_t max_samples = 2000000;
     std::string model;      // vacio: el unico modelo cargado
     uint32_t priority = 0;  // 0: la del manifiesto
+    uint64_t gap_us = 0;    // pausa entre finalizacion y reenvio (cliente lento)
 };
 
 bool parse_size(std::string_view text, size_t &value)
@@ -165,6 +168,13 @@ bool run_pass(p5hrt::Client &client, const Options &options, size_t frame_target
             ++failed;
         }
         free_slots.push_back(completion.slot);
+
+        // Cliente lento simulado: pausa entre finalización y reenvío. Sirve para
+        // demostrar que un cliente lento no bloquea a los demás.
+        if (options.gap_us > 0) {
+            timespec pause{0, static_cast<long>(options.gap_us) * 1000};
+            ::nanosleep(&pause, nullptr);
+        }
     }
 
     const uint64_t elapsed = p5hrt::monotonic_ns() - start_ns;
@@ -232,6 +242,8 @@ int main(int argc, char **argv)
             options.model = value;
         } else if (argument == "--priority") {
             options.priority = static_cast<uint32_t>(std::stoul(std::string(value)));
+        } else if (argument == "--gap-us") {
+            options.gap_us = std::stoull(std::string(value));
         } else if (argument == "--duration") {
             options.duration_seconds = std::stod(std::string(value));
         } else if (argument == "--in-flight" || argument == "--slots" || argument == "--frames" ||

@@ -15,9 +15,12 @@ import sys
 
 import numpy as np
 
+import sys as _sys
 WINDOW = 64
 FEATURES = 16
-NET = "telemetry"
+NET = _sys.argv[1] if len(_sys.argv) > 1 else "telemetry"
+ONNX = _sys.argv[2] if len(_sys.argv) > 2 else "telemetry.onnx"
+HEF = _sys.argv[3] if len(_sys.argv) > 3 else "telemetry.hef"
 
 
 def main():
@@ -28,7 +31,7 @@ def main():
     print("traduciendo ONNX...", flush=True)
     try:
         runner.translate_onnx_model(
-            "telemetry.onnx",
+            ONNX,
             net_name=NET,
             start_node_names=["input"],
             end_node_names=["output"],
@@ -50,9 +53,9 @@ def main():
 
     print("compilando a HEF...", flush=True)
     hef = runner.compile()
-    with open("telemetry.hef", "wb") as f:
+    with open(HEF, "wb") as f:
         f.write(hef)
-    print(f"HEF escrito: telemetry.hef ({len(hef)} bytes)", flush=True)
+    print(f"HEF escrito: {HEF} ({len(hef)} bytes)", flush=True)
 
 
 if __name__ == "__main__":

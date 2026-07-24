@@ -155,8 +155,20 @@ Engine::StepResult Engine::step(uint64_t now_ns)
             (backend != nullptr && backend->in_flight() < backend->capacity()) ? 1 : 0;
     }
 
-    // 3. Lanzar mientras el planificador tenga trabajo elegible.
+    // Trabajos en vuelo totales ahora mismo, para respetar el tope global.
+    uint32_t total_in_flight = 0;
+    for (Backend *backend : backends_) {
+        if (backend != nullptr) {
+            total_in_flight += backend->in_flight();
+        }
+    }
+
+    // 3. Lanzar mientras el planificador tenga trabajo elegible y no se supere el
+    // tope global de trabajos en vuelo.
     while (true) {
+        if (config_.max_total_in_flight != 0 && total_in_flight >= config_.max_total_in_flight) {
+            break;
+        }
         scheduler::Request request;
         if (!scheduler_.pick(now_ns, active_model_, request, &model_available_)) {
             break;
@@ -194,6 +206,7 @@ Engine::StepResult Engine::step(uint64_t now_ns)
             continue;
         }
         active_model_ = request.model_id;
+        ++total_in_flight;
         if (backend->in_flight() >= backend->capacity()) {
             model_available_[request.model_id] = 0;
         }

@@ -38,6 +38,12 @@ public:
         size_t trace_capacity = 4096;  // trazas retenidas
         size_t metrics_pairs = 256;    // pares cliente x modelo con métricas
         size_t max_completions_per_step = 64;
+        // Trabajos en vuelo simultáneos en toda la NPU, sumando modelos. 0 = sin
+        // límite. Por debajo del número de solicitudes listas, es lo que hace
+        // que el planificador tenga que elegir y la prioridad importe. MVP 0
+        // midió que la profundidad útil de un modelo es 3-5; para varios
+        // compartiendo el Hailo, un tope global acota la contención.
+        uint32_t max_total_in_flight = 0;
     };
 
     explicit Engine(const Config &config);

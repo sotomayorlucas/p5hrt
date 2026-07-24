@@ -427,6 +427,7 @@ bool Server::run(std::string &error)
 
     engine::Engine::Config cfg;
     cfg.queue_capacity = 256;
+    cfg.max_total_in_flight = options_.max_total_in_flight;
     engine_ = std::make_unique<engine::Engine>(cfg);
     engine_->on_result([this](const TraceRecord &r) {
         // Llamado dentro de engine_->step(), con mutex_ ya tomado por el

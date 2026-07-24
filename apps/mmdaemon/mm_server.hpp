@@ -21,6 +21,7 @@ struct ServerOptions {
     std::string models_dir = "models";
     unsigned socket_mode = 0660;
     int dispatch_affinity_cpu = -1;
+    uint32_t max_total_in_flight = 8; // tope global de trabajos en vuelo
 };
 
 // Daemon multimodelo y multicliente de MVP 3.
