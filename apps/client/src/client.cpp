@@ -274,6 +274,13 @@ std::optional<Client::Metrics> Client::query_metrics(std::string &error)
     metrics.submit_queue_depth = reply->submit_queue_depth;
     metrics.clients_connected = reply->clients_connected;
     metrics.sessions_open = reply->sessions_open;
+    metrics.rss_kb = reply->rss_kb;
+    metrics.total_p50_ns = reply->total_p50_ns;
+    metrics.total_p90_ns = reply->total_p90_ns;
+    metrics.total_p99_ns = reply->total_p99_ns;
+    metrics.total_max_ns = reply->total_max_ns;
+    metrics.inference_p50_ns = reply->inference_p50_ns;
+    metrics.inference_p99_ns = reply->inference_p99_ns;
     message.close_fds();
     return metrics;
 }

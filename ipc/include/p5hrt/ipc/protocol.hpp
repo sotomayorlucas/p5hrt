@@ -112,6 +112,16 @@ struct MetricsReplyPayload {
     uint32_t submit_queue_depth;
     uint32_t clients_connected;
     uint32_t sessions_open;
+    // Añadidos para la observabilidad (p5hrt-top / p5hrt-web): percentiles de
+    // latencia de los histogramas del daemon y su propio RSS. Fuera del camino
+    // crítico; se rellenan al responder una consulta, no por trama.
+    uint64_t rss_kb;           // RSS del daemon, autoleído de /proc/self
+    uint64_t total_p50_ns;     // captura -> fin (extremo a extremo del daemon)
+    uint64_t total_p90_ns;
+    uint64_t total_p99_ns;
+    uint64_t total_max_ns;
+    uint64_t inference_p50_ns; // lanzada -> fin (NPU)
+    uint64_t inference_p99_ns;
 };
 
 struct ErrorPayload {

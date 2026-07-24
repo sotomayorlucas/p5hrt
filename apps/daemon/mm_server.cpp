@@ -12,12 +12,32 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <vector>
 
 namespace p5hrt::mm {
 
 namespace {
+
+// RSS del propio daemon, en kB, de /proc/self/status. Solo se llama al responder
+// una consulta de métricas (2-4 Hz), no en el camino crítico.
+uint64_t self_rss_kb()
+{
+    std::FILE *f = std::fopen("/proc/self/status", "re");
+    if (f == nullptr) {
+        return 0;
+    }
+    char line[256];
+    uint64_t kb = 0;
+    while (std::fgets(line, sizeof(line), f) != nullptr) {
+        if (std::sscanf(line, "VmRSS: %llu kB", reinterpret_cast<unsigned long long *>(&kb)) == 1) {
+            break;
+        }
+    }
+    std::fclose(f);
+    return kb;
+}
 
 void log_line(const std::string &message)
 {
@@ -281,7 +301,16 @@ void Server::reply_metrics(int socket)
         reply.busy_ns = static_cast<uint64_t>(all.inference.mean_ns() *
                                               static_cast<double>(all.inference.count()));
         reply.uptime_ns = monotonic_ns() - start_ns_;
+        // Percentiles de los histogramas, para los monitores. Fuera del camino
+        // crítico: solo se calcula al responder una consulta (a 2-4 Hz).
+        reply.total_p50_ns = all.total.percentile_ns(0.50);
+        reply.total_p90_ns = all.total.percentile_ns(0.90);
+        reply.total_p99_ns = all.total.percentile_ns(0.99);
+        reply.total_max_ns = all.total.max_ns();
+        reply.inference_p50_ns = all.inference.percentile_ns(0.50);
+        reply.inference_p99_ns = all.inference.percentile_ns(0.99);
     }
+    reply.rss_kb = self_rss_kb();
     ipc::send_message(socket, ipc::MessageType::MetricsReply, &reply, sizeof(reply), nullptr, 0,
                       ignored);
 }

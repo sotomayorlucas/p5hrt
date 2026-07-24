@@ -55,6 +55,13 @@ public:
         uint32_t submit_queue_depth = 0;
         uint32_t clients_connected = 0;
         uint32_t sessions_open = 0;
+        uint64_t rss_kb = 0;           // RSS del daemon
+        uint64_t total_p50_ns = 0;     // latencia captura -> fin (daemon)
+        uint64_t total_p90_ns = 0;
+        uint64_t total_p99_ns = 0;
+        uint64_t total_max_ns = 0;
+        uint64_t inference_p50_ns = 0; // NPU
+        uint64_t inference_p99_ns = 0;
     };
 
     Client() = default;

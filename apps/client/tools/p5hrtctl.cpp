@@ -65,6 +65,13 @@ int do_metrics(p5hrt::Client &client)
                     static_cast<double>(metrics->frames_completed) / uptime_s);
         std::printf("ocupacion NPU     %.1f %%\n", 100.0 * busy_s / uptime_s);
     }
+    auto us = [](uint64_t ns) { return static_cast<double>(ns) / 1000.0; };
+    std::printf("RSS daemon        %llu kB\n", static_cast<unsigned long long>(metrics->rss_kb));
+    std::printf("latencia total    p50 %.0f  p90 %.0f  p99 %.0f  max %.0f us  (captura->fin)\n",
+                us(metrics->total_p50_ns), us(metrics->total_p90_ns), us(metrics->total_p99_ns),
+                us(metrics->total_max_ns));
+    std::printf("latencia NPU      p50 %.0f  p99 %.0f us\n", us(metrics->inference_p50_ns),
+                us(metrics->inference_p99_ns));
     return 0;
 }
 
