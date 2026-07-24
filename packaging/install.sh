@@ -60,15 +60,19 @@ chown -R "${user}:${user}" "${statedir}"
 # 4. Unidades systemd.
 install -m 0644 "${repo_root}/packaging/systemd/p5hrtd.service" "${unitdir}/"
 install -m 0644 "${repo_root}/packaging/systemd/homepulse.service" "${unitdir}/"
+install -m 0644 "${repo_root}/packaging/systemd/p5hrt-web.service" "${unitdir}/"
 systemctl daemon-reload
 
 # 5. Habilitar para el arranque y lanzar ahora.
 systemctl enable --now p5hrtd.service
 systemctl enable --now homepulse.service
+systemctl enable --now p5hrt-web.service
 
 echo
 echo "Instalado. Estado:"
-systemctl --no-pager --lines=0 status p5hrtd.service homepulse.service || true
+systemctl --no-pager --lines=0 status p5hrtd.service homepulse.service p5hrt-web.service || true
 echo
+echo "Panel web:  http://<IP-de-la-Pi>:8080"
+echo "TUI:        p5hrt-top   (por SSH)"
 echo "Registro de eventos: ${statedir}/homepulse.eventlog"
 echo "Vuélcalo con:  p5hrtctl metrics   y   homepulse --dump-log ${statedir}/homepulse.eventlog"

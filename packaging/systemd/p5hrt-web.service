@@ -1,0 +1,27 @@
+[Unit]
+Description=P5HRT panel web (observador de solo lectura, SSE)
+After=p5hrtd.service
+Wants=p5hrtd.service
+
+[Service]
+Type=simple
+User=p5hrt
+Group=p5hrt
+
+# Panel de LAN en :8080. Solo lee (socket del daemon, registro de HomePulse,
+# /proc y /sys); no participa del camino crítico. --bind 127.0.0.1 para local.
+ExecStart=/usr/bin/p5hrt-web --port 8080 --socket /run/p5hrt/p5hrtd.sock \
+    --log /var/lib/p5hrt/homepulse.eventlog
+Restart=on-failure
+RestartSec=2
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target
