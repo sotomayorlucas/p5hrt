@@ -20,6 +20,7 @@
 #include "p5hrt/stream/window.hpp"
 
 #include "telemetry_model.hpp"
+#include "model_guard.hpp"
 
 #include <atomic>
 #include <cinttypes>
@@ -43,6 +44,10 @@ using namespace p5hrt::homepulse;
 
 std::atomic<bool> g_stop{false};
 void handle_signal(int) { g_stop.store(true, std::memory_order_release); }
+// Rollback forzado por el operador (SIGUSR1): dispara el fallback a telemetry-v1
+// en caliente sin esperar a un fallo. Tambien es como se valida el hot-swap.
+std::atomic<bool> g_force_fallback{false};
+void handle_sigusr1(int) { g_force_fallback.store(true, std::memory_order_release); }
 
 enum class Profile { Latency, Balanced, Throughput };
 
@@ -67,6 +72,14 @@ struct Options {
     double duration_s = 0.0; // 0 = hasta SIGINT
     int capture_cpu = -1;
     int process_cpu = -1;
+    // Auto-rollback en caliente (Feature B).
+    bool health = true;                            // vigilancia + rollback activados
+    std::string fallback_model = "telemetry-v1";   // modelo de refugio
+    uint32_t fail_burst = 5;                        // fallos/stalls consecutivos -> fallback
+    double drift_factor = 0.0;                      // 0 = drift-latencia off (default seguro)
+    uint32_t drift_window = 30;                     // frames consecutivos para el drift
+    uint32_t max_switches = 2;                      // flap-guard: luego latch en v1
+    std::string switch_log = "/var/lib/p5hrt/model-switch.txt";
 };
 
 const char *profile_name(Profile p)
@@ -626,6 +639,13 @@ void print_usage(std::FILE *out)
                  "Uso: homepulse [opciones]\n\n"
                  "  --socket RUTA     Socket del daemon (/run/p5hrt/p5hrtd.sock).\n"
                  "  --model NOMBRE    Modelo a usar (vacio: el unico cargado).\n"
+                 "  --fallback-model M  Modelo de refugio para el rollback (telemetry-v1).\n"
+                 "  --no-health       Desactiva la vigilancia y el auto-rollback.\n"
+                 "  --fail-burst N    Fallos/stalls consecutivos que disparan el fallback (5).\n"
+                 "  --drift-factor K  Umbral de drift de latencia (0=off; p.ej. 4.0).\n"
+                 "  --max-switches N  Tope de conmutaciones antes de latch (2).\n"
+                 "  --switch-log R    Log de auditoria de rollbacks.\n"
+                 "  SIGUSR1           Fuerza un rollback en caliente al fallback.\n"
                  "  --disable-source F  Apaga una fuente de telemetria (repetible):\n"
                  "                      cpu memory disk network process connections thermal.\n"
                  "  --log-path RUTA   Registra eventos clasificados en ese fichero.\n"
@@ -646,6 +666,55 @@ void print_usage(std::FILE *out)
                  "  --capture-cpu N   Fija el hilo de captura a un nucleo.\n"
                  "  --process-cpu N   Fija el hilo de proceso a un nucleo.\n"
                  "  -h, --help        Esta ayuda.\n");
+}
+
+// Abre (connect + open_session + chequeo de forma) un modelo del daemon y
+// devuelve el cliente listo, o nullptr con `error`. Reinvocable: es la primitiva
+// del hot-swap (Feature B) -destruir el Client viejo (RAII close, el daemon retira
+// la sesion) y abrir uno nuevo con otro modelo, sin reiniciar proceso ni daemon-.
+std::unique_ptr<Client> open_model(const std::string &socket, const std::string &model,
+                                   uint32_t in_flight, std::string &error)
+{
+    auto client = std::make_unique<Client>();
+    if (!client->connect(socket, error)) {
+        return nullptr;
+    }
+    if (!client->open_session(in_flight + 1, in_flight, error, model)) {
+        return nullptr;
+    }
+    const uint64_t expect_in = static_cast<uint64_t>(kWindowSamples) * kFeatures;
+    if (client->input_size() != expect_in || client->output_size() != kClasses) {
+        error = "modelo incompatible: entrada " + std::to_string(client->input_size()) +
+                " salida " + std::to_string(client->output_size()) + " (esperado " +
+                std::to_string(expect_in) + "/" + std::to_string(kClasses) + ")";
+        return nullptr;
+    }
+    return client;
+}
+
+// Registra un rollback en dos sumideros: journald (stderr bajo systemd) y el log
+// de auditoria (formato tipo cron-detect.txt), coherente con "metricas desde el
+// primer prototipo".
+void log_model_switch(const std::string &path, const std::string &from, const std::string &to,
+                      const HealthMonitor &mon)
+{
+    const HealthMonitor::Reason r = mon.reason();
+    std::fprintf(stderr,
+                 "homepulse: ROLLBACK EN CALIENTE %s -> %s  (razon=%s, frame=%llu, "
+                 "fallos_consec=%u, baseline=%llu us)\n",
+                 from.c_str(), to.c_str(), reason_name(r),
+                 static_cast<unsigned long long>(mon.frames()), mon.consecutive_fail(),
+                 static_cast<unsigned long long>(mon.baseline_ns() / 1000));
+    if (path.empty()) {
+        return;
+    }
+    if (std::FILE *f = std::fopen(path.c_str(), "ae")) {
+        std::fprintf(f, "wall=%lld from=%s to=%s reason=%s frame=%llu fails=%u\n",
+                     static_cast<long long>(realtime_ns() / 1000000000LL), from.c_str(),
+                     to.c_str(), reason_name(r),
+                     static_cast<unsigned long long>(mon.frames()), mon.consecutive_fail());
+        std::fclose(f);
+    }
 }
 
 } // namespace
@@ -671,6 +740,18 @@ int main(int argc, char **argv)
             options.socket_path = next("--socket");
         } else if (arg == "--model") {
             options.model = next("--model");
+        } else if (arg == "--fallback-model") {
+            options.fallback_model = next("--fallback-model");
+        } else if (arg == "--no-health") {
+            options.health = false;
+        } else if (arg == "--fail-burst") {
+            options.fail_burst = static_cast<uint32_t>(std::stoul(std::string(next("--fail-burst"))));
+        } else if (arg == "--drift-factor") {
+            options.drift_factor = std::stod(std::string(next("--drift-factor")));
+        } else if (arg == "--max-switches") {
+            options.max_switches = static_cast<uint32_t>(std::stoul(std::string(next("--max-switches"))));
+        } else if (arg == "--switch-log") {
+            options.switch_log = next("--switch-log");
         } else if (arg == "--disable-source") {
             const std::string_view name = next("--disable-source");
             if (!options.sources.disable_by_name(name)) {
@@ -761,33 +842,23 @@ int main(int argc, char **argv)
     uint32_t in_flight = 1;
     profile_params(options.profile, stride, in_flight);
 
-    Client client;
     std::string error;
-    if (!client.connect(options.socket_path, error)) {
-        std::fprintf(stderr, "homepulse: no se pudo conectar: %s\n", error.c_str());
+    auto client = open_model(options.socket_path, options.model, in_flight, error);
+    if (!client) {
+        std::fprintf(stderr, "homepulse: no se pudo abrir el modelo '%s': %s\n"
+                             "  Arranca p5hrtd con los modelos de telemetria.\n",
+                     options.model.empty() ? "(unico cargado)" : options.model.c_str(),
+                     error.c_str());
         return 1;
     }
-    if (!client.open_session(in_flight + 1, in_flight, error, options.model)) {
-        std::fprintf(stderr, "homepulse: no se pudo abrir la sesion: %s\n", error.c_str());
-        return 1;
-    }
-
-    // El modelo cargado en el daemon tiene que ser el de telemetría: entrada de
-    // kWindowSamples*kFeatures bytes, salida de kClasses. Si no, se aborta con
-    // un mensaje claro en vez de producir basura silenciosa.
-    const uint64_t expect_in = static_cast<uint64_t>(kWindowSamples) * kFeatures;
-    if (client.input_size() != expect_in || client.output_size() != kClasses) {
-        std::fprintf(stderr,
-                     "homepulse: el daemon tiene cargado un modelo incompatible.\n"
-                     "  esperado: entrada %" PRIu64 " bytes, salida %u bytes\n"
-                     "  daemon:   entrada %" PRIu64 " bytes, salida %" PRIu64 " bytes\n"
-                     "  Arranca p5hrtd con --models models/telemetry\n",
-                     expect_in, kClasses, client.input_size(), client.output_size());
-        return 1;
-    }
+    // El nombre que pedimos (el cliente no puebla model().name en el handshake),
+    // para saber de forma fiable si ya estamos en el fallback.
+    std::string current_model = options.model;
+    uint32_t model_switches = 0;
 
     std::signal(SIGINT, handle_signal);
     std::signal(SIGTERM, handle_signal);
+    std::signal(SIGUSR1, handle_sigusr1); // rollback en caliente forzado por el operador
 
     // Historia con holgura amplia sobre la ventana, para que el productor no
     // lape al consumidor: 8x el tamaño de ventana.
@@ -798,10 +869,10 @@ int main(int argc, char **argv)
     stream::Windower windower(history, spec);
 
     preprocess::QuantizeParams quant;
-    quant.qp_scale = client.model().input_qp_scale;
-    quant.qp_zp = client.model().input_qp_zp;
-    quant.limvals_min = client.model().input_limvals_min;
-    quant.limvals_max = client.model().input_limvals_max;
+    quant.qp_scale = client->model().input_qp_scale;
+    quant.qp_zp = client->model().input_qp_zp;
+    quant.limvals_min = client->model().input_limvals_min;
+    quant.limvals_max = client->model().input_limvals_max;
     preprocess::WindowQuantizer quantizer(kFeatures, quant);
     quantizer.set_normalization(std::array<float, kFeatures>{}.data(), kFeatureScale.data());
 
@@ -810,7 +881,7 @@ int main(int argc, char **argv)
 
     std::printf("HomePulse: perfil=%s  captura=%s  modelo=%s  qp_scale=%.5f qp_zp=%.1f\n",
                 profile_name(options.profile), options.stress ? "estres" : "tiempo real",
-                client.model().name.c_str(), quant.qp_scale, quant.qp_zp);
+                client->model().name.c_str(), quant.qp_scale, quant.qp_zp);
     std::printf("estados: ");
     for (uint32_t c = 0; c < kClasses; ++c) {
         std::printf("%.*s ", static_cast<int>(kStateNames[c].size()), kStateNames[c].data());
@@ -865,6 +936,20 @@ int main(int argc, char **argv)
     constexpr uint32_t kCompletionSpinUs = 600;
     const uint64_t duration_ns = static_cast<uint64_t>(options.duration_s * 1e9);
 
+    // Vigilancia de salud + auto-rollback en caliente (Feature B).
+    HealthMonitor::Config hcfg;
+    hcfg.fail_burst = options.fail_burst;
+    hcfg.drift_factor = options.drift_factor;
+    hcfg.drift_window = options.drift_window;
+    HealthMonitor monitor(hcfg);
+    if (options.health) {
+        std::fprintf(stderr,
+                     "homepulse: auto-rollback ON  modelo=%s -> fallback=%s  "
+                     "(fail_burst=%u, drift-latencia=%s)\n",
+                     current_model.c_str(), options.fallback_model.c_str(), options.fail_burst,
+                     options.drift_factor > 0.0 ? "on" : "off");
+    }
+
     while (!g_stop.load(std::memory_order_acquire)) {
         if (duration_ns > 0 && monotonic_ns() - start_ns >= duration_ns) {
             break;
@@ -880,7 +965,7 @@ int main(int argc, char **argv)
 
         // Cuantizar la ventana directamente en la arena de entrada del cliente.
         const uint64_t prep_start = monotonic_ns();
-        quantizer.quantize(windower.tensor(), client.input_buffer(0), kWindowSamples);
+        quantizer.quantize(windower.tensor(), client->input_buffer(0), kWindowSamples);
         const uint64_t enqueue_ns = monotonic_ns();
 
         stats.sample_age.add(window.built_at_ns - window.newest_sample_ns);
@@ -889,20 +974,21 @@ int main(int argc, char **argv)
                             : 0);
         stats.prep.add(enqueue_ns - prep_start);
 
-        if (!client.submit(0, static_cast<uint32_t>(inferences), enqueue_ns)) {
+        if (!client->submit(0, static_cast<uint32_t>(inferences), enqueue_ns)) {
             continue; // anillo lleno; en latency con in-flight 1 no deberia pasar
         }
-        client.notify_daemon();
+        client->notify_daemon();
 
         Client::Completion completion;
-        if (!client.wait_completion(completion, 5000, kCompletionSpinUs)) {
-            std::fprintf(stderr, "homepulse: el daemon no respondio a tiempo\n");
-            break;
-        }
+        const bool got = client->wait_completion(completion, 5000, kCompletionSpinUs);
         const uint64_t received_ns = monotonic_ns();
 
-        if (completion.ok()) {
-            const int cls = argmax_u8(client.output_buffer(0), kClasses);
+        if (!got) {
+            std::fprintf(stderr, "homepulse: el daemon no respondio a tiempo (frame malo)\n");
+            monitor.ingest_bad();
+        } else if (completion.ok()) {
+            monitor.ingest_ok(completion.complete_ns - completion.submit_ns);
+            const int cls = argmax_u8(client->output_buffer(0), kClasses);
             const auto state = static_cast<uint32_t>(cls);
             current_class.store(state, std::memory_order_relaxed);
             stats.queue.add(completion.submit_ns - completion.enqueue_ns);
@@ -917,7 +1003,7 @@ int main(int argc, char **argv)
             const uint64_t now_ns = monotonic_ns();
             const bool heartbeat = now_ns - last_event_ns >= kEventHeartbeatNs;
             if (event_log && (transition || heartbeat)) {
-                const float confidence = top1_margin(client.output_buffer(0), kClasses);
+                const float confidence = top1_margin(client->output_buffer(0), kClasses);
                 persist::EventRecord ev;
                 ev.wall_ns = realtime_ns();
                 ev.mono_ns = window.newest_sample_ns;
@@ -930,7 +1016,7 @@ int main(int argc, char **argv)
                 // Instantánea no sensible: la última fila cuantizada de la ventana
                 // (la telemetría más reciente), truncada al hueco del registro.
                 const uint8_t *last_row =
-                    client.input_buffer(0) + static_cast<size_t>(kWindowSamples - 1) * kFeatures;
+                    client->input_buffer(0) + static_cast<size_t>(kWindowSamples - 1) * kFeatures;
                 const uint32_t copy = kFeatures < persist::kSnapshotFeatures
                                           ? kFeatures
                                           : persist::kSnapshotFeatures;
@@ -942,6 +1028,51 @@ int main(int argc, char **argv)
                     event_log->flush_async(); // acota la pérdida ante un corte
                 }
             }
+        } else {
+            monitor.ingest_bad(); // finalizacion no-ok: frame malo
+        }
+
+        // Auto-rollback en caliente (Feature B): si la salud del modelo se
+        // deteriora (fallo/stall sostenido; drift si se activo), cambiar a
+        // telemetry-v1 SIN reiniciar -destruir el Client y reabrir con el
+        // fallback-. Flap-guard: como mucho max_switches, luego latch.
+        const bool forced = g_force_fallback.exchange(false, std::memory_order_acq_rel);
+        if (((options.health && monitor.verdict() == HealthMonitor::Verdict::Fallback) || forced)
+            && current_model != options.fallback_model && model_switches < options.max_switches) {
+            if (forced) {
+                std::fprintf(stderr, "homepulse: rollback FORZADO por el operador (SIGUSR1)\n");
+            }
+            log_model_switch(options.switch_log, current_model, options.fallback_model, monitor);
+            Client::Completion drain;
+            while (client->try_receive(drain)) {
+            } // drenar en vuelo (no-op en Latency in-flight 1)
+            client.reset(); // RAII close -> el daemon retira la sesion tras in_flight()==0
+            std::unique_ptr<Client> nc;
+            std::string swerr;
+            for (int attempt = 0; attempt < 5 && !nc; ++attempt) {
+                nc = open_model(options.socket_path, options.fallback_model, in_flight, swerr);
+                if (!nc) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+                }
+            }
+            if (!nc) {
+                std::fprintf(stderr, "homepulse: fallback a %s fallo tras reintentos: %s\n",
+                             options.fallback_model.c_str(), swerr.c_str());
+                break; // sin runtime que servir; salir limpio
+            }
+            if (nc->model().input_qp_scale != quant.qp_scale) {
+                std::fprintf(stderr,
+                             "homepulse: aviso: qp del fallback %.5f != %.5f (v1/dual deberian coincidir)\n",
+                             static_cast<double>(nc->model().input_qp_scale),
+                             static_cast<double>(quant.qp_scale));
+            }
+            client = std::move(nc);
+            current_model = options.fallback_model;
+            ++model_switches;
+            monitor.reset_after_switch();
+            std::fprintf(stderr, "homepulse: ahora sirviendo %s (switch %u/%u)\n",
+                         current_model.c_str(), model_switches, options.max_switches);
+            continue; // siguiente iteracion ya con el cliente nuevo
         }
 
         const uint64_t now = monotonic_ns();
