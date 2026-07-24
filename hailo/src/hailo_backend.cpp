@@ -1,0 +1,86 @@
+#include "p5hrt/hailo_backend.hpp"
+
+#include "p5hrt/clock.hpp"
+
+#include <chrono>
+
+namespace p5hrt {
+
+HailoBackend::HailoBackend(uint32_t model_id, std::unique_ptr<HefSession> session)
+    : model_id_(model_id), session_(std::move(session)), slots_(session_->slots()),
+      jobs_(session_->slots())
+{
+}
+
+HailoBackend::~HailoBackend()
+{
+    // Esperar a que los trabajos en vuelo terminen antes de soltar los buffers:
+    // el DMA no debe seguir escribiendo en memoria liberada.
+    const auto timeout = std::chrono::milliseconds(5000);
+    for (size_t slot = 0; slot < slots_.size(); ++slot) {
+        if (slots_[slot].busy) {
+            jobs_[slot].wait(timeout);
+        }
+    }
+}
+
+bool HailoBackend::launch(uint64_t request_id, uint64_t submit_ns)
+{
+    // Buscar un slot libre.
+    uint32_t slot = 0;
+    bool found = false;
+    for (uint32_t i = 0; i < slots_.size(); ++i) {
+        if (!slots_[i].busy) {
+            slot = i;
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        return false;
+    }
+
+    SlotState &state = slots_[slot];
+    state.request_id = request_id;
+    state.submit_ns = submit_ns;
+    state.done.store(false, std::memory_order_relaxed);
+
+    SlotState *const state_ptr = &state;
+    auto result = session_->configured().run_async(
+        session_->bindings(slot),
+        [state_ptr](const hailort::AsyncInferCompletionInfo &info) {
+            state_ptr->status.store(static_cast<int32_t>(info.status), std::memory_order_relaxed);
+            state_ptr->complete_ns.store(monotonic_ns(), std::memory_order_relaxed);
+            state_ptr->done.store(true, std::memory_order_release);
+        });
+    if (!result) {
+        return false;
+    }
+    jobs_[slot] = std::move(result.release());
+    state.busy = true;
+    in_flight_.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
+size_t HailoBackend::poll(engine::Completion *out, size_t max)
+{
+    size_t n = 0;
+    for (size_t slot = 0; slot < slots_.size() && n < max; ++slot) {
+        SlotState &state = slots_[slot];
+        if (!state.busy || !state.done.load(std::memory_order_acquire)) {
+            continue;
+        }
+        out[n].request_id = state.request_id;
+        out[n].status = state.status.load(std::memory_order_relaxed);
+        out[n].complete_ns = state.complete_ns.load(std::memory_order_relaxed);
+        ++n;
+
+        state.busy = false;
+        jobs_[slot] = hailort::AsyncInferJob(); // el trabajo ya terminó; no bloquea
+        in_flight_.fetch_sub(1, std::memory_order_relaxed);
+        last_completed_slot_ = static_cast<int>(slot);
+    }
+    return n;
+}
+
+} // namespace p5hrt
