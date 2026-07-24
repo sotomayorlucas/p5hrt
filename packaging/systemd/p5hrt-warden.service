@@ -1,0 +1,30 @@
+[Unit]
+Description=p5hrt-warden: motor closed-loop de aislamiento por cgroup (ADVISOR/dry-run por defecto)
+After=p5hrt-cron.service p5hrtd.service
+Wants=p5hrt-cron.service
+
+[Service]
+Type=simple
+# Root: el actuador escribe cgroup v2 (systemctl set-property --runtime). El
+# muestreador de /proc no necesita privilegio, pero el aislamiento si.
+User=root
+
+# Comparte /var/lib/p5hrt: lee cron-detect.txt (de cron-watch) y publica
+# warden-audit.log y warden-state.txt.
+StateDirectory=p5hrt
+
+# DRY-RUN POR DEFECTO (advisor): SOLO logea la accion que tomaria. Para cerrar el
+# lazo de verdad -aislar procesos con cgroup- cambia --dry-run por --apply aqui.
+# NUNCA se empaqueta con --apply: actuar es una decision explicita del operador.
+ExecStart=/usr/bin/p5hrt-warden --dry-run --detect /var/lib/p5hrt/cron-detect.txt \
+    --poll 5 --quota 40 --strength 20 --confidence 0.35
+Restart=on-failure
+RestartSec=3
+
+# Endurecimiento moderado: NO ProtectSystem=strict ni ProtectControlGroups, porque
+# el modo --apply necesita hablar con systemd (set-property) y escribir cgroup.
+ProtectHome=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target
