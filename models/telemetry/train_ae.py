@@ -22,6 +22,7 @@ import torch
 import torch.nn as nn
 
 import config
+import dataset_io
 import gen_synthetic as gs
 from train import normalize
 
@@ -96,10 +97,17 @@ def main():
     ap.add_argument("--calib", default="calib_ae.npy")
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--per-class", type=int, default=1500)
+    ap.add_argument("--dataset", default="", help="si se da, entrena con ese .p5ds REAL (todas las"
+                    " etiquetas cuentan como 'normal operativo'); si no, sintetico")
     args = ap.parse_args()
 
     torch.manual_seed(0)
-    X = benign_windows(args.per_class, seed=0)
+    if args.dataset:
+        X_raw, _y, _c = dataset_io.read_dataset(args.dataset)
+        X = normalize(X_raw)  # el AE ignora la etiqueta: todo lo capturado es normal
+        print(f"dataset REAL {args.dataset}: {len(X)} ventanas del dispositivo")
+    else:
+        X = benign_windows(args.per_class, seed=0)
     rng = np.random.default_rng(0)
     X = X[rng.permutation(len(X))]
     nval = int(0.2 * len(X))

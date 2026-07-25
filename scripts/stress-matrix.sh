@@ -50,7 +50,7 @@ cleanup() {
     rm -f "$SOCK"
     [ "$GOV_ORIG" != unknown ] && echo "$GOV_ORIG" | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null 2>&1
     sudo systemctl start p5hrtd 2>/dev/null; sleep 1
-    sudo systemctl start homepulse p5hrt-cron 2>/dev/null
+    sudo systemctl start homepulse p5hrt-cron p5hrt-anomaly p5hrt-warden 2>/dev/null
     echo ">>> stack de produccion: $(systemctl is-active p5hrtd homepulse p5hrt-cron 2>/dev/null | paste -sd' ')"
 }
 trap cleanup EXIT INT TERM
