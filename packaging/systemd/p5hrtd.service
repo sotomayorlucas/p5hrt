@@ -15,7 +15,7 @@ RuntimeDirectory=p5hrt
 RuntimeDirectoryMode=0755
 StateDirectory=p5hrt
 
-ExecStart=/usr/bin/p5hrtd --socket /run/p5hrt/p5hrtd.sock --models /var/lib/p5hrt/models --mode 0660
+ExecStart=/usr/bin/p5hrtd --socket /run/p5hrt/p5hrtd.sock --models /var/lib/p5hrt/models --mode 0660 --affinity 3
 Restart=on-failure
 RestartSec=2
 
@@ -30,9 +30,10 @@ ProtectKernelTunables=true
 RestrictSUIDSGID=true
 DeviceAllow=/dev/hailo0 rw
 
-# Aislamiento de núcleo y afinidad de CPU para el camino crítico: Beta 2. Ver
-# docs/beta-1.md y la memoria de "obsesión con el hardware". Cuando el core 3
-# esté aislado (isolcpus/nohz_full), fijar aquí:
+# Afinidad del camino crítico: --affinity 3 (arriba) fija el hilo de DESPACHO al
+# core 3, con o sin aislamiento. Para reservar ese core en exclusiva, aislarlo del
+# scheduler del SO con `scripts/isolate-core.sh` (edita cmdline.txt, requiere
+# reboot). Una vez aislado el core 3, se puede confinar TODO el daemon a el:
 #   CPUAffinity=3
 
 [Install]

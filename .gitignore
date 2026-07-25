@@ -30,3 +30,4 @@ __pycache__/
 *.random-backup
 *.onnx.data
 hailort*.log
+packaging/deb/*.deb
