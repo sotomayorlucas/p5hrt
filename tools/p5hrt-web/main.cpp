@@ -478,18 +478,18 @@ x.strokeStyle="#58a6ff88";x.beginPath();x.moveTo(px,yq);x.lineTo(px,yi);x.stroke
 const yt=h-(t[2]/mx)*h,c=t[2]>2000?"#f85149":t[2]>800?"#d29922":"#3fb950";x.fillStyle=c;x.beginPath();x.arc(px,yt,2,0,7);x.fill();});}
 function render(d){
 $("status").textContent=d.connected?"conectado":"daemon desconectado";$("status").className=d.connected?"on":"off";
-$("temp").textContent=d.temp?d.temp.toFixed(1):"&ndash;";
+$("temp").textContent=d.temp?d.temp.toFixed(1):"–";
 if(d.sys){$("cpu").textContent=d.sys.cpu.toFixed(0)+"%";$("cpubar").style.width=d.sys.cpu+"%";$("cpubar").style.background=d.sys.cpu>85?"#f85149":d.sys.cpu>60?"#d29922":"#39c5cf";
 $("mem").textContent=d.sys.mem.toFixed(0)+"%";$("membar").style.width=d.sys.mem+"%";$("membar").style.background=d.sys.mem>85?"#f85149":"#39c5cf";
 $("load").textContent=`carga  ${d.sys.load1.toFixed(2)} / ${d.sys.load5.toFixed(2)} / ${d.sys.load15.toFixed(2)}  (1/5/15 min)`;}
 if(d.connected){$("fps").textContent=Math.round(d.fps);const np=Math.round(d.npu*100);$("npu").textContent=np;
 $("npubar").style.width=np+"%";$("npubar").style.background=np>95?"#f85149":np>75?"#d29922":"#39c5cf";
 $("rss").textContent=(d.rss_kb/1024).toFixed(1);
-const c=d.cnt;$("cnt").textContent=`clientes ${c.clients}  &middot;  sesiones ${c.sessions}  &middot;  en vuelo ${c.in_flight}  &middot;  cola ${c.queue}  &middot;  enviadas ${c.submitted}  &middot;  completadas ${c.completed}  &middot;  fallidas ${c.failed}  &middot;  overflow ${c.overflow}`;
+const c=d.cnt;$("cnt").textContent=`clientes ${c.clients} · sesiones ${c.sessions} · en vuelo ${c.in_flight} · cola ${c.queue} · enviadas ${c.submitted} · completadas ${c.completed} · fallidas ${c.failed} · overflow ${c.overflow}`;
 push(hist.p50,d.lat.p50);push(hist.p90,d.lat.p90);push(hist.p99,d.lat.p99);push(hist.fps,d.fps);push(hist.npu,d.npu);push(hist.temp,d.temp);
 traces=d.traces||[];drawChart();drawScatter();}
 if(d.hp){const s=d.hp.state;$("hpstate").textContent=NAMES[s]||"?";$("hpstate").style.color=COL[s]||"#6e7681";
-$("hpconf").textContent=`confianza ${d.hp.conf.toFixed(2)}${d.hp.low?" (baja)":""}  &middot;  ${d.hp.total} eventos`;
+$("hpconf").textContent=`confianza ${d.hp.conf.toFixed(2)}${d.hp.low?" (baja)":""} · ${d.hp.total} eventos`;
 const cnt=new Array(8).fill(0);for(const[st]of d.hp.tl)cnt[st]++;const tot=d.hp.tl.length||1;
 $("dist").innerHTML=cnt.map((n,i)=>n?`<i style="background:${COL[i]};width:${100*n/tot}%" title="${NAMES[i]} ${(100*n/tot).toFixed(0)}%"></i>`:"").join("");
 const tl=$("tl");tl.innerHTML="";for(const[st,fl]of d.hp.tl){const i=document.createElement("i");i.style.background=COL[st]||"#6e7681";
@@ -500,7 +500,7 @@ const A=d.anom,ael=$("anomState");
 if(A){const live=A.age<30,col=A.state=="anomalo"?"var(--r)":A.state=="warmup"?"var(--y)":"var(--g)";
 ael.textContent=!live?"parado":A.state=="anomalo"?"ANOMALÍA":A.state=="warmup"?"calibrando":"normal";
 ael.style.color=live?col:"var(--dim)";
-$("anomSub").innerHTML=`z=${A.z.toFixed(1)}&sigma;  &middot;  mse ${A.mse.toFixed(0)} / base ${A.base.toFixed(0)}  &middot;  peor: <b>${A.worst}</b>`;
+$("anomSub").innerHTML=`z=${A.z.toFixed(1)}σ · mse ${A.mse.toFixed(0)} / base ${A.base.toFixed(0)} · peor: <b>${A.worst}</b>`;
 const zp=Math.min(100,Math.max(2,A.z/6*100));$("anomBar").style.width=zp+"%";$("anomBar").style.background=col;}
 else{ael.textContent="sin servicio";ael.style.color="var(--dim)";$("anomSub").textContent="";$("anomBar").style.width="0";}
 $("cronAge").innerHTML=(d.cron_age<90)?"":"<span class='dim'>(sin datos)</span>";
@@ -515,7 +515,7 @@ if(d.sw&&d.sw.age<300)al.push(`&#8635; rollback de modelo ${d.sw.from} &rarr; ${
 const ab=$("alert");ab.className=al.length?"card full on":"card full";ab.innerHTML=al.length?al.map(a=>`<div>${a}</div>`).join(""):"&nbsp;";}
 let es;function connect(ms){if(es)es.close();es=new EventSource("/events?interval="+ms);
 es.onmessage=e=>{last=JSON.parse(e.data);if(!paused)render(last);};
-es.onerror=()=>{$("status").textContent="reconectando&hellip;";$("status").className="off";};}
+es.onerror=()=>{$("status").textContent="reconectando…";$("status").className="off";};}
 $("pause").onclick=()=>{paused=!paused;$("pause").classList.toggle("active",paused);$("pause").innerHTML=paused?"&#9654; reanudar":"&#10073;&#10073; pausa";if(!paused&&last)render(last);};
 $("rate").onchange=e=>connect(e.target.value);
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));b.classList.add("active");metric=b.dataset.m;if(last)drawChart();});
