@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "mm_server.hpp"
 
 #include "p5hrt/clock.hpp"
@@ -215,9 +216,17 @@ bool Server::open_session(int socket, const ipc::ReceivedMessage &message, std::
     model_options.external = &session->arenas;
     model_options.use_scheduler = true;   // multiples modelos en la VDevice compartida
     model_options.vdevice_group_id = group_id_;
-    // Prioridad/threshold del scheduler de HailoRT desde el manifiesto: es lo que
-    // protege al clasificador latency-critico del batching de la FFT de fondo.
-    model_options.scheduler_priority = manifest->scheduler_priority;
+    // Prioridad/threshold del scheduler de HailoRT. La prioridad es POR-SESION:
+    // la base del manifiesto (por-modelo, que protege al clasificador del batching
+    // de la FFT de fondo) AJUSTADA por la prioridad que pide el cliente, para que
+    // un cliente latency-critico gane turno frente a otro glotón del MISMO modelo
+    // -que la prioridad por-modelo no diferencia (fairness por cliente)-. Cada
+    // sesion tiene su propio ConfiguredInferModel, asi que HailoRT puede darles
+    // prioridades distintas aunque compartan el HEF.
+    const int hp = static_cast<int>(manifest->scheduler_priority) +
+                   (static_cast<int>(session->priority) -
+                    static_cast<int>(manifest->default_priority));
+    model_options.scheduler_priority = static_cast<uint8_t>(std::clamp(hp, 0, 31));
     model_options.scheduler_threshold = manifest->scheduler_threshold;
     model_options.scheduler_timeout_ms = manifest->scheduler_timeout_ms;
     {
@@ -258,7 +267,15 @@ bool Server::open_session(int socket, const ipc::ReceivedMessage &message, std::
     {
         std::lock_guard<std::mutex> lock(mutex_);
         engine_->add_backend(session->backend.get());
-        engine_->set_client_quota(id, session->granted_in_flight);
+        // Fairness/proteccion por cliente: un cliente de prioridad BAJA (por debajo
+        // del default del modelo) queda capado a 1 trabajo en vuelo, para no inundar
+        // la cola del NPU por delante de un cliente latency-critico del MISMO modelo
+        // (la prioridad de HailoRT no separa fuerte a dos sesiones del mismo HEF).
+        // Los de prioridad normal/alta conservan su in-flight concedido.
+        const uint32_t quota = priority < manifest->default_priority
+                                   ? std::min<uint32_t>(session->granted_in_flight, 1U)
+                                   : session->granted_in_flight;
+        engine_->set_client_quota(id, quota);
         sessions_[id] = std::move(session);
         session_committed = true; // ya registrada: el id se libera al retirarla
     }
