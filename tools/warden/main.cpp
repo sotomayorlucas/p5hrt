@@ -62,6 +62,9 @@ void on_signal(int) { g_stop = 1; }
 
 struct Config {
     bool apply = false;         // false = DRY-RUN (advisor)
+    bool auto_verify = false;   // --auto: actuar y VERIFICAR (revertir si el throttle no reduce la periodicidad -> atribucion erronea)
+    int verify_cycles = 3;      // --auto: ciclos para confirmar que el throttle funciono
+    int cooldown_s = 120;       // --auto: no re-throttlear una unidad revertida/soltada antes de esto
     std::string detect = "/var/lib/p5hrt/cron-detect.txt";
     std::string audit = "/var/lib/p5hrt/warden-audit.log";
     std::string state = "/var/lib/p5hrt/warden-state.txt";
@@ -196,6 +199,22 @@ double goertzel(const Series &sr, double hz)
     return s1 * s1 + s2 * s2 - coeff * s1 * s2; // |X_hz|^2
 }
 
+// Media de CPU de las ultimas n muestras del anillo (rate reciente), para medir si
+// un throttle redujo DE VERDAD la CPU del ofensor -el efecto directo de un CPUQuota,
+// que la fuerza normalizada de cron-watch no refleja-.
+double series_recent_mean(const Series &sr, uint32_t n)
+{
+    if (sr.count == 0) {
+        return 0.0;
+    }
+    const uint32_t take = std::min(n, sr.count);
+    double sum = 0.0;
+    for (uint32_t i = 0; i < take; ++i) {
+        sum += sr.ring[(sr.head + kWindow - 1 - i) % kWindow];
+    }
+    return sum / take;
+}
+
 std::string resolve_unit(int pid)
 {
     char p[64];
@@ -234,7 +253,12 @@ struct Throttle {
     std::string feature;
     double hz = 0;
     uint64_t applied_ns = 0;
-    int missing = 0; // ciclos consecutivos sin la periodicidad
+    int missing = 0;              // ciclos consecutivos sin la periodicidad
+    bool verified = false;        // --auto: el throttle redujo la periodicidad que lo disparo
+    int checks = 0;               // --auto: ciclos esperando la verificacion
+    double trigger_strength = 0;  // --auto: fuerza de la deteccion al aplicar (para medir la caida)
+    int culprit_pid = 0;          // --auto: PID del ofensor al aplicar
+    double pre_cpu = 0;           // --auto: CPU reciente del ofensor al aplicar (para medir la caida real)
 };
 
 FILE *g_audit = nullptr;
@@ -292,8 +316,16 @@ int main(int argc, char **argv)
         auto next = [&]() { return i + 1 < argc ? argv[++i] : ""; };
         if (a == "--apply") {
             cfg.apply = true;
+        } else if (a == "--auto") {
+            cfg.apply = true; // --auto = actuar Y verificar (revertir lo que no funciona)
+            cfg.auto_verify = true;
+        } else if (a == "--verify-cycles") {
+            cfg.verify_cycles = std::atoi(next());
+        } else if (a == "--cooldown") {
+            cfg.cooldown_s = std::atoi(next());
         } else if (a == "--dry-run") {
             cfg.apply = false;
+            cfg.auto_verify = false;
         } else if (a == "--detect") {
             cfg.detect = next();
         } else if (a == "--quota") {
@@ -307,9 +339,13 @@ int main(int argc, char **argv)
         } else if (a == "--allow") {
             cfg.allow.insert(next());
         } else if (a == "-h" || a == "--help") {
-            std::printf("p5hrt-warden [--apply|--dry-run] [--detect F] [--quota PCT] [--poll S] "
+            std::printf("p5hrt-warden [--dry-run|--apply|--auto] [--detect F] [--quota PCT] [--poll S] "
                         "[--confidence C] [--strength S] [--allow UNIDAD]\n"
-                        "  Por defecto DRY-RUN (advisor): solo logea. --apply actua (cgroup CPUQuota).\n");
+                        "             [--verify-cycles N] [--cooldown S]\n"
+                        "  --dry-run (def): solo logea la accion que tomaria (advisor).\n"
+                        "  --apply: actua a ciegas (cgroup CPUQuota).\n"
+                        "  --auto:  actua Y VERIFICA -si el throttle no reduce la periodicidad en\n"
+                        "           --verify-cycles, lo REVIERTE (atribucion erronea) con --cooldown.\n");
             return 0;
         }
     }
@@ -327,17 +363,21 @@ int main(int argc, char **argv)
     std::signal(SIGTERM, on_signal);
     g_audit = std::fopen(cfg.audit.c_str(), "ae");
 
+    const char *mode = cfg.auto_verify ? "AUTO (verificado)" : cfg.apply ? "APPLY" : "DRY-RUN";
     audit("p5hrt-warden arranca  modo=%s  quota=%.0f%%  conf_min=%.2f  strength_min=%.0f  poll=%ds",
-          cfg.apply ? "APPLY" : "DRY-RUN", cfg.quota_pct, cfg.confidence_min, cfg.strength_min,
-          cfg.poll_s);
+          mode, cfg.quota_pct, cfg.confidence_min, cfg.strength_min, cfg.poll_s);
     if (cfg.apply) {
-        audit("AVISO: modo APPLY activo -> aislara procesos con cgroup. Allowlist protege el stack.");
+        audit("AVISO: modo %s activo -> aislara procesos con cgroup. Allowlist protege el stack.%s",
+              mode,
+              cfg.auto_verify ? " Verifica cada accion y revierte la que no reduce la periodicidad."
+                              : "");
     }
 
     std::unordered_map<int, Series> pids;
     Series agg;
     std::vector<int> candidates;
-    std::map<std::string, Throttle> active; // unidad -> throttle
+    std::map<std::string, Throttle> active;      // unidad -> throttle
+    std::map<std::string, uint64_t> cooldown;    // --auto: unidad -> no re-throttlear antes de este ns
     uint32_t sample_i = 0;
     uint64_t last_poll_ns = 0;
     // rate-limit: token bucket simple
@@ -435,9 +475,12 @@ int main(int argc, char **argv)
         const bool detect_ok = read_detections(cfg.detect, uptime, dets);
 
         std::set<std::pair<std::string, int>> live; // (feature, bin) presentes ahora
+        std::map<std::pair<std::string, int>, double> live_strength; // (feature,bin) -> fuerza actual
         for (size_t di = 0; detect_ok && di < dets.size(); ++di) {
             const Detection &d = dets[di];
-            live.insert({d.feature, static_cast<int>(d.hz * kWindow / kSampleHz + 0.5)});
+            const int lbin = static_cast<int>(d.hz * kWindow / kSampleHz + 0.5);
+            live.insert({d.feature, lbin});
+            live_strength[{d.feature, lbin}] = d.strength;
             if (d.strength < cfg.strength_min) {
                 continue;
             }
@@ -491,6 +534,14 @@ int main(int argc, char **argv)
                 active[unit].missing = 0; // ya throttleado; refrescar
                 continue;
             }
+            if (cfg.auto_verify) {
+                auto cd = cooldown.find(unit);
+                if (cd != cooldown.end() && now < cd->second) {
+                    audit("cooldown: %s en enfriamiento (%.0fs restantes), se omite", unit.c_str(),
+                          static_cast<double>(cd->second - now) / 1e9);
+                    continue;
+                }
+            }
             // decidir accion
             if (!cfg.apply) {
                 audit("DRY-RUN: aislaria unit=%s (pid %d '%s') a CPUQuota=%.0f%% por %s@%.4fHz "
@@ -508,32 +559,87 @@ int main(int argc, char **argv)
             if (run_systemctl(unit, q)) {
                 --tokens;
                 active[unit] = {unit, d.feature, d.hz, now, 0};
-                audit("APPLY: aislado unit=%s (pid %d '%s') CPUQuota=%s por %s@%.4fHz conf=%.2f",
-                      unit.c_str(), top1, comm.c_str(), q, d.feature.c_str(), d.hz, confidence);
+                active[unit].trigger_strength = d.strength;
+                active[unit].culprit_pid = top1;
+                active[unit].pre_cpu = series_recent_mean(pids[top1], 100);
+                audit("%s: aislado unit=%s (pid %d '%s') CPUQuota=%s por %s@%.4fHz conf=%.2f strength=%.0f%s",
+                      cfg.auto_verify ? "AUTO" : "APPLY", unit.c_str(), top1, comm.c_str(), q,
+                      d.feature.c_str(), d.hz, confidence, d.strength,
+                      cfg.auto_verify ? " (verificando...)" : "");
             } else {
                 audit("ERROR: fallo set-property sobre %s", unit.c_str());
             }
         }
 
-        // --- auto-release: soltar throttles cuya periodicidad desaparecio o por TTL ---
+        // --- release/verificacion (lazo cerrado). AUTO: confirmar que el throttle
+        //     redujo la periodicidad o REVERTIR (atribucion erronea); APPLY ciego:
+        //     soltar por desaparicion o TTL. ---
         for (auto it = active.begin(); it != active.end();) {
             Throttle &t = it->second;
             const int bin = static_cast<int>(t.hz * kWindow / kSampleHz + 0.5);
             const bool still = live.count({t.feature, bin}) > 0;
             const bool ttl = now - t.applied_ns >= static_cast<uint64_t>(cfg.max_hold_s) * 1000000000ULL;
+
+            // AUTO, aun sin verificar: si la periodicidad desaparecio -> VERIFICADO
+            // (accion justificada). Si sigue tras verify_cycles -> el throttle no
+            // funciono (atribucion erronea) -> REVERTIR y poner en cooldown.
+            if (cfg.auto_verify && !t.verified && !ttl) {
+                ++t.checks;
+                // Exito = la periodicidad desaparecio O su fuerza cayo >=50% (el
+                // throttle redujo la rafaga ofensora, aunque el periodo persista).
+                const double cur_strength =
+                    live_strength.count({t.feature, bin}) ? live_strength[{t.feature, bin}] : 0.0;
+                // Caida de la CPU del ofensor: el efecto REAL de un CPUQuota (la
+                // fuerza normalizada de cron-watch no lo refleja; la CPU cruda si).
+                const double cur_cpu =
+                    pids.count(t.culprit_pid) ? series_recent_mean(pids[t.culprit_pid], 100) : 0.0;
+                const bool cpu_dropped = t.pre_cpu > 0 && cur_cpu <= t.pre_cpu * 0.6;
+                const bool reduced = !still ||
+                                     (t.trigger_strength > 0 && cur_strength <= t.trigger_strength * 0.5) ||
+                                     cpu_dropped;
+                if (reduced) {
+                    t.verified = true;
+                    audit("VERIFICADO: %s redujo %s@%.4fHz (fuerza %.0f->%.0f, cpu %.0f->%.0f) en %d ciclo(s) -> justificado",
+                          t.unit.c_str(), t.feature.c_str(), t.hz, t.trigger_strength, cur_strength,
+                          t.pre_cpu, cur_cpu, t.checks);
+                    ++it;
+                    continue;
+                }
+                if (t.checks >= cfg.verify_cycles) {
+                    if (run_systemctl(t.unit, "")) {
+                        audit("REVERT: %s NO redujo %s@%.4fHz tras %d ciclos (atribucion erronea) -> soltado + cooldown %ds",
+                              t.unit.c_str(), t.feature.c_str(), t.hz, t.checks, cfg.cooldown_s);
+                        cooldown[t.unit] = now + static_cast<uint64_t>(cfg.cooldown_s) * 1000000000ULL;
+                        it = active.erase(it);
+                    } else {
+                        audit("ERROR: fallo al revertir %s; se reintentara", t.unit.c_str());
+                        ++it;
+                    }
+                    continue;
+                }
+                ++it; // aun dentro de la ventana de verificacion
+                continue;
+            }
+
+            // Un throttle VERIFICADO (AUTO) se mantiene hasta el TTL: su periodicidad
+            // ausente es el throttle haciendo su trabajo, no motivo para soltar.
             if (!still) {
                 ++t.missing;
             } else {
                 t.missing = 0;
             }
-            if (t.missing >= cfg.release_cycles || ttl) {
-                if (run_systemctl(t.unit, "")) { // soltar
-                    audit("RELEASE: soltado unit=%s (%s) razon=%s", t.unit.c_str(),
-                          t.feature.c_str(), ttl ? "TTL" : "periodicidad desaparecio");
+            const bool do_release = cfg.auto_verify ? ttl : (t.missing >= cfg.release_cycles || ttl);
+            if (do_release) {
+                if (run_systemctl(t.unit, "")) {
+                    audit("RELEASE: soltado unit=%s (%s) razon=%s", t.unit.c_str(), t.feature.c_str(),
+                          ttl ? "TTL" : "periodicidad desaparecio");
+                    if (cfg.auto_verify) {
+                        cooldown[t.unit] = now + static_cast<uint64_t>(cfg.cooldown_s) * 1000000000ULL;
+                    }
                     it = active.erase(it);
                 } else {
                     audit("ERROR: fallo al soltar unit=%s; se reintentara", t.unit.c_str());
-                    ++it; // mantener trackeado para reintentar (no fugar el throttle)
+                    ++it;
                 }
             } else {
                 ++it;
@@ -543,11 +649,13 @@ int main(int argc, char **argv)
         // --- estado observable para el panel/TUI ---
         if (FILE *sf = std::fopen(cfg.state.c_str(), "w")) {
             std::fprintf(sf, "# p5hrt-warden  modo=%s  activos=%zu  candidatos=%zu\n",
-                         cfg.apply ? "apply" : "dry-run", active.size(), candidates.size());
+                         cfg.auto_verify ? "auto" : cfg.apply ? "apply" : "dry-run", active.size(),
+                         candidates.size());
             for (const auto &e : active) {
-                std::fprintf(sf, "unit=%s feature=%s hz=%.4f held_s=%.0f\n", e.first.c_str(),
-                             e.second.feature.c_str(), e.second.hz,
-                             static_cast<double>(now - e.second.applied_ns) / 1e9);
+                std::fprintf(sf, "unit=%s feature=%s hz=%.4f held_s=%.0f verified=%d\n",
+                             e.first.c_str(), e.second.feature.c_str(), e.second.hz,
+                             static_cast<double>(now - e.second.applied_ns) / 1e9,
+                             e.second.verified ? 1 : 0);
             }
             std::fclose(sf);
         }
