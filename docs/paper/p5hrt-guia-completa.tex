@@ -1,0 +1,516 @@
+\documentclass[11pt]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{accent}{HTML}{B85C00}
+\definecolor{ink}{HTML}{1F2328}
+\definecolor{soft}{HTML}{5A6270}
+\definecolor{codebg}{HTML}{F5F3EF}
+\definecolor{boxbg}{HTML}{FBF4EA}
+\color{ink}
+\titleformat{\chapter}[display]{\normalfont\huge\bfseries\color{accent}}{\chaptertitlename\ \thechapter}{12pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-18pt}{18pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{accent}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{0.5em}{}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},
+  breaklines=true,frame=none,xleftmargin=0.6em,aboveskip=0.7em,belowskip=0.5em,columns=fullflexible}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newtcolorbox{idea}[1][]{colback=boxbg,colframe=accent,boxrule=0.4pt,arc=2pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,before skip=8pt,after skip=8pt,#1}
+\hypersetup{pdftitle={P5HRT - Guia completa},pdfauthor={Proyecto P5HRT}}
+
+\title{\vspace{-1cm}\textbf{\color{accent}P5HRT}\\[6pt]
+\huge Guía completa de referencia\\[10pt]
+\large\color{soft} Un runtime de inferencia en bucle cerrado que exprime\\
+un NPU Hailo-8L ocioso en una Raspberry Pi 5}
+\author{Proyecto P5HRT}
+\date{Versión \code{v2.0.0} --- todo medido en el dispositivo}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\begin{idea}
+\small \textbf{Cómo leer este documento.} Este es el \emph{libro de referencia}
+completo. Hay dos acompañantes más cortos: \code{p5hrt-paper.pdf} (resumen técnico,
+formato paper) y \code{p5hrt-manual.pdf} (introducción didáctica para alguien de
+fuera). Si es tu primer contacto, empieza por el manual; si buscas un detalle
+concreto, usa el índice de aquí.
+\end{idea}
+\tableofcontents
+
+% ======================================================================
+\chapter{Panorama}
+\section{Qué es P5HRT}
+P5HRT es un \emph{runtime} (software de ejecución) escrito en C++20 que corre en
+una Raspberry Pi~5 con un acelerador de inferencia Hailo-8L conectado por PCIe.
+Su tarea nominal es clasificar la telemetría del sistema ---16 medidas de
+\code{/proc} y \code{/sys}, muestreadas a 10\,Hz--- en uno de ocho estados
+operativos. Pero esa tarea deja el acelerador \textbf{99{,}5\% ocioso}, y el
+proyecto entero gira en torno a una pregunta: \emph{¿qué más puede hacer ese
+silicio en sus huecos, sin robarle latencia a la tarea principal?}
+
+La respuesta, en la versión \code{v2.0.0}, es un sistema de \textbf{seis servicios
+y cinco modelos} que comparten \emph{un único} acelerador y que, además de
+clasificar, detectan periodicidades de fondo, detectan novedad/anomalías, cierran
+un lazo de aislamiento autónomo y protegen la latencia del camino crítico ---todo
+observable en un panel web.
+
+\section{El problema y la tesis}
+Una inferencia del clasificador tarda $\sim$440\,\textmu s en el Hailo; a 10\,Hz
+eso es medio milisegundo de trabajo cada 100\,ms. El chip está encendido y en
+espera el resto del tiempo. La \emph{tesis del squeeze} ---inspirada en la
+obsesión por exprimir hardware de estudios como Naughty Dog en la PS3, pero con su
+método: medir antes de atacar--- es que ese ocio es capacidad desaprovechada.
+
+\section{El arco del proyecto}
+El desarrollo avanzó por hitos, cada uno cerrado con mediciones en el dispositivo:
+\begin{description}[leftmargin=1.4em,itemsep=2pt]
+\item[MVP 0--3] El runtime base: dueño único del Hailo, IPC por memoria
+compartida, multi-modelo, consolidación de demonios.
+\item[Beta 1] La aplicación HomePulse: clasificador de telemetría con fuentes
+conmutables, persistencia, marcado de falsos positivos, instalación como servicios.
+\item[Beta 2] La fase de exprimir: optimización medida, herramientas de
+observabilidad, y las capacidades derivadas del NPU ocioso (FFT, jitter, cron,
+autoencoder, warden, scheduler, fairness).
+\item[RC $\to$ v2.0.0] Captura completa de datos reales, paquete \code{.deb},
+aislamiento de núcleo; validado en hardware y etiquetado.
+\end{description}
+
+% ======================================================================
+\chapter{Arquitectura del runtime}
+\section{El principio: un único dueño del Hailo}
+La \code{VDevice} de HailoRT ---la abstracción del dispositivo físico--- no puede
+compartirse entre procesos: abrirla desde un segundo proceso devuelve
+\code{HAILO\_OUT\_OF\_PHYSICAL\_DEVICES}. De ahí la decisión arquitectónica
+central: \textbf{un solo demonio, \code{p5hrtd}, posee el acelerador}, y todo lo
+demás que quiera inferir es un \emph{cliente} suyo. Los cinco modelos coexisten en
+esa única \code{VDevice} mediante el planificador \emph{round-robin} de HailoRT,
+compartiendo un \code{group\_id}.
+
+\section{Los dos planos: control y datos}
+\subsection{Plano de control (socket)}
+Un socket UNIX transporta el \emph{handshake}: el cliente pide abrir sesión para un
+modelo (por su \code{id} de manifiesto) con una cantidad de trabajos en vuelo y una
+prioridad; el demonio responde con los descriptores de la memoria compartida y los
+parámetros del modelo (tamaños de tensor, cuantización). También sirve las
+consultas de métricas y trazas.
+
+\subsection{Plano de datos (memoria compartida)}
+Aquí está la clave del bajo coste. El cliente recibe un \emph{segmento} de memoria
+compartida con \emph{arenas} de entrada y salida (una por trabajo en vuelo) y dos
+anillos (envío y finalización). El flujo de una inferencia:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
+\item El cliente escribe el tensor cuantizado directamente en la arena de entrada.
+\item Encola el \emph{slot} en el anillo de envío y despierta al demonio por un
+\code{eventfd}.
+\item El demonio lanza la inferencia (\code{run\_async} de HailoRT), que hace DMA
+desde/hacia esas arenas ---sin copias intermedias---.
+\item Al terminar, el demonio empuja la finalización al anillo y despierta al
+cliente, que lee la salida de la arena.
+\end{enumerate}
+En ningún momento se copia ni se serializa el tensor. Toda la memoria se reserva en
+el arranque; tras el \emph{warm-up} no hay asignaciones en el camino crítico.
+
+\section{El planificador y el motor}
+\subsection{Scheduler de prioridad con envejecimiento}
+El \code{scheduler} (módulo puro, sin dependencia del Hailo) mantiene las
+solicitudes pendientes y elige la siguiente a lanzar por una \emph{prioridad
+efectiva}:
+\[
+p_{\text{ef}} = p_{\text{base}}\cdot w + \frac{t_{\text{espera}}}{q_{\text{aging}}} + b_{\text{modelo activo}}
+\]
+La prioridad base manda en el caso normal; el envejecimiento rescata a las
+postergadas; un pequeño bono al modelo ya activo reduce cambios de contexto.
+Además, una \emph{cuota por cliente} evita que un cliente agresivo monopolice.
+
+\subsection{Engine y backend}
+El \code{engine} orquesta: cosecha finalizaciones de todos los \emph{backends},
+calcula disponibilidad por modelo, y lanza mientras haya trabajo elegible y no se
+supere el tope global de trabajos en vuelo. El \code{HailoBackend} envuelve
+\code{run\_async}: cada sesión tiene su propio \code{ConfiguredInferModel}, lo que
+permite darle prioridad distinta en el planificador de HailoRT aunque comparta el
+HEF con otra sesión.
+
+\section{Manifiestos firmados}
+Cada modelo se declara en un manifiesto de texto (\code{id}, ruta al HEF, forma de
+entrada/salida, cuantización, prioridad, \emph{checksum}). El \emph{checksum} es un
+FNV-1a de 64 bits del fichero HEF ---con \emph{offset basis} no canónico--- que el
+demonio verifica al cargar: si el HEF fue manipulado, se rechaza. Es integridad,
+no criptografía.
+
+% ======================================================================
+\chapter{Mapa del código}
+El repositorio se organiza en módulos-biblioteca reutilizables y aplicaciones que
+los componen:
+\begin{longtable}{@{}p{3.1cm}p{11cm}@{}}
+\toprule
+\textbf{Módulo} & \textbf{Responsabilidad} \\
+\midrule
+\endhead
+\code{core} & Utilidades base: reloj monótono, hash de tensores (FNV-1a), lectura de \code{/proc} (\code{sysread}), estadísticas de latencia (percentiles sobre muestras crudas). \\
+\code{ipc} & El protocolo de memoria compartida: segmentos, anillos, \emph{notifiers} (\code{eventfd}), disposición del \emph{layout}. \\
+\code{scheduler} & Planificador de prioridad con envejecimiento y cuota por cliente. Lógica pura, testeable sin hardware. \\
+\code{engine} & Orquestación: cosecha finalizaciones, disponibilidad por modelo, lanza respetando topes. Backend abstracto. \\
+\code{hailo} & El puente con HailoRT: \code{HefSession} (configura el modelo, \emph{bindings}, arenas externas, prioridad de scheduler) y \code{HailoBackend} (\code{run\_async}). \\
+\code{stream} & Telemetría: lee las 16 \emph{features} de \code{/proc} y \code{/sys}, calcula tasas, mantiene el histórico y arma ventanas. \\
+\code{persist} & Formato \code{.p5ds} (datasets de ventanas etiquetadas) y el registro de eventos circular. \\
+\code{preprocess} & Cuantización de ventanas a la entrada del modelo. \\
+\code{models} & Registro y validación de manifiestos; verificación de HEF. \\
+\code{apps/daemon} & \code{p5hrtd}: el demonio dueño del Hailo. \\
+\code{apps/homepulse} & El clasificador de telemetría (+ auto-rollback, captura, marcado). \\
+\code{apps/client} & Biblioteca de cliente (\code{libp5hrt}), \code{p5hrtctl}, \code{bench-client}. \\
+\code{tools} & \code{p5hrt-web} (panel), \code{p5hrt-top} (TUI), \code{cron-watch}, \code{anomaly-watch}, \code{p5hrt-warden}, y las sondas (\code{fft-probe}, \code{classify-probe}). \\
+\code{models/telemetry} & Entrenamiento (PyTorch), compilación a HEF (Dataflow Compiler en Docker), firma de manifiestos. \\
+\bottomrule
+\end{longtable}
+
+% ======================================================================
+\chapter{Modelos y capacidades del NPU}
+\section{El clasificador de telemetría}
+\subsection{Entrada y normalización}
+La entrada es una ventana de $64\times16$: 64 muestras temporales (6{,}4\,s a
+10\,Hz) de 16 \emph{features} (uso de CPU desglosado, carga, memoria, disco, red,
+procesos, cambios de contexto, \emph{forks}, conexiones TCP, temperatura). Cada
+feature se escala a $\sim[0,1]$ con un factor fijo y se recorta; esa es la misma
+representación que el runtime cuantiza a \code{uint8} para el HEF.
+
+\subsection{Arquitectura y salida}
+Una red convolucional que termina en \emph{global-average-pool} más una
+convolución $1\times1$: entrada $[1,1,64,16]\to$ salida $[1,8,1,1]$ (los ocho
+estados). Sin capas densas, para que el compilador la mapee limpio y el coste en
+el Hailo sea mínimo.
+
+\subsection{Sintético vs.\ real}
+Al principio se entrenó con datos sintéticos (un generador heurístico). En la fase
+final se capturaron \textbf{datos reales}: \code{homepulse --record} graba ventanas
+etiquetadas mientras se induce cada estado (compilar, descargar, escanear\ldots).
+Con 5489 ventanas reales de los 8 modos, el clasificador temporal alcanza
+\textbf{100\%} en validación ---los modos reales son separables por nivel de
+recurso---. Lección: la ganancia de calidad fue el \emph{dato}, no un modelo mayor.
+
+\section{FFT como convolución en el NPU}
+\subsection{La idea}
+La DFT de una señal $x$ es $X_k=\sum_n x_n e^{-i2\pi kn/N}$: una proyección lineal
+sobre bases seno/coseno. Eso es \textbf{exactamente} una convolución con esos
+patrones. Horneamos una base DFT en los pesos de una \code{Conv2d}
+($1\to 2\cdot\text{bins}$ canales, kernel $(N,1)$) y la compilamos a HEF; el motor
+de convolución del Hailo calcula el espectro de las 16 señales de una pasada. La
+magnitud $\sqrt{\text{re}^2+\text{im}^2}$ se computa en el host (barato). Verificado
+contra \code{numpy.fft.rfft} con error $<10^{-5}$.
+
+\subsection{El truco del diezmado}
+Para detectar periodicidades \emph{lentas} (un \code{cron} cada 30\,s $=0{,}033$\,Hz)
+haría falta una ventana larga (512 muestras $=51{,}2$\,s). Pero el compilador de
+Hailo no mapea un kernel de convolución de 512 muestras de alto (se cuelga; 64 sí).
+La receta clásica de DSP lo resuelve: \textbf{diezmar y luego FFT corta}.
+\code{AvgPool}$(8,1)$ reduce 512 a 64 muestras (efectivo 1{,}25\,Hz) y una DFT-conv
+de 64 taps saca la banda baja. La resolución es la misma ($f_s/N = 0{,}0195$\,Hz/bin)
+porque la ventana temporal (51\,s) no cambia; y el mapeo bin$\to$Hz es idéntico
+($\text{bin}\,k = k\cdot f_s/N_{\text{orig}}$). Con esto la Pi ``oye'' su crontab en
+el ruido de CPU, sin leer \code{/proc}.
+
+\section{El autoencoder de novedad}
+\subsection{Por qué}
+El clasificador asigna estados \emph{conocidos}; un autoencoder detecta lo
+\emph{desconocido}. Aprende a reconstruir la telemetría normal; el error de
+reconstrucción mide cuánto se desvía la entrada de lo aprendido. Es un detector de
+novedad, complementario al clasificador.
+
+\subsection{Arquitectura y despliegue}
+Un autoencoder convolucional con \emph{cuello de botella en canales}
+($1\to8\to4\to2\to4\to8\to1$), mismo tamaño espacial en todo, sólo
+\code{Conv}$+$\code{ReLU} ---sin \emph{deconv} ni \emph{resize} que compliquen el
+compilador---. La reconstrucción $[1,1,64,16]$ se compara con la entrada; el MSE se
+calcula en el host \emph{en espacio cuantizado} (evita depender de la cuantización
+de salida, que el \emph{handshake} no envía).
+
+\subsection{Auto-calibración y datos reales}
+El cliente (\code{anomaly-watch}) no fija un umbral a priori: aprende la línea base
+del MSE normal en un \emph{warm-up} (media y desviación en línea) y marca anomalía
+lo que se desvía $k$ sigmas de forma sostenida ---robusto al desajuste entre datos
+de entreno y despliegue---. Entrenado con los 8 modos reales, \textbf{no} se asusta
+de la carga de CPU/red legítima (la aprendió como normal) y detecta lo
+genuinamente novel: una inyección fuera de distribución salta a \textbf{$52\sigma$},
+señalando el rasgo culpable.
+
+\section{El injerto espectral (clasificador dual)}
+Un caso instructivo: dos estados con la misma media y varianza pero distinta
+\emph{cadencia} son indistinguibles para un clasificador de media (el GAP). Se
+puede injertar una rama espectral ---la conv-DFT congelada seguida de
+\code{Conv}$+$\code{ReLU} que aproximan energía invariante a fase--- y concatenarla
+con la rama temporal en un único HEF. Sobre datos sintéticos con ese par degenerado,
+la precisión sube de $92{,}7\%$ a $100\%$. En datos reales, sin embargo, no hace
+falta: los modos se separan por nivel. Ilustra tanto la técnica como la disciplina
+de validar con datos reales.
+
+% ======================================================================
+\chapter{El sistema en bucle cerrado}
+\section{Detección de periodicidades (\code{cron-watch})}
+Un servicio cliente que corre la FFT larga en el NPU ocioso (vía el demonio,
+multiplexado), mantiene una ventana deslizante de 51\,s, proyecta al espectro de
+baja frecuencia cada 5\,s, detecta líneas espectrales (pico/mediana sobre umbral por
+feature) y publica las periodicidades en un fichero de estado. En una demo, una
+carga inyectada cada 12{,}8\,s se detectó en el bin correcto con fuerza $\times153$,
+correlada en CPU, térmica y número de procesos, con su segundo armónico.
+
+\section{Detección de anomalías (\code{anomaly-watch})}
+Otro cliente que corre el autoencoder a 10\,Hz, calcula el MSE, auto-calibra la
+línea base y publica el estado (normal / calibrando / anómalo), el $z$-score y el
+rasgo que peor reconstruye. Es la señal de ``algo nunca visto''.
+
+\section{Auto-rollback en caliente}
+El clasificador (\code{homepulse}) se protege con un monitor de salud por-fotograma.
+El disparador primario es el \emph{fallo/stall real} (finalización con error o
+\emph{timeout}); la deriva de latencia es secundaria y está apagada por defecto
+---dos modelos en el mismo NPU comparten contención, así que un $p_{99}$ alto no es
+degradación del modelo---. Ante un fallo sostenido, el proceso destruye su cliente
+(cierre RAII; el demonio retira la sesión al vaciarse los trabajos en vuelo) y
+reabre con el modelo de refugio \textbf{sin reiniciar}: mismo PID, clasificación
+continua. Con histéresis, \emph{flap-guard} (máximo de conmutaciones) y auditoría en
+\emph{journald} y en fichero. Un \code{SIGUSR1} fuerza el rollback (operación y
+prueba).
+
+\section{El motor de aislamiento (\code{p5hrt-warden})}
+\subsection{Detectar, atribuir, actuar}
+El \emph{warden} es un servicio privilegiado (root, sin NPU) que cierra el lazo de
+\code{cron-watch}: lee las periodicidades, y para las \emph{accionables}
+(\code{cpu\_user}, \code{cpu\_system} ---atribuibles por-PID vía \code{utime/stime})
+atribuye el culpable con un muestreador de CPU por-PID y la potencia de
+\emph{Goertzel} a la frecuencia detectada; el culpable es el argmax, con puertas de
+confianza (potencia del PID / potencia agregada) y margen (1.\textsuperscript{o} vs
+2.\textsuperscript{o}). Resuelve PID$\to$unidad \emph{systemd} y aísla con una cuota
+de CPU de \emph{cgroup} v2, reversible.
+
+\subsection{De advisor a autónomo verificado}
+El warden tiene tres modos:
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+\item \code{-{}-dry-run} (por defecto, \emph{advisor}): sólo registra la acción que
+tomaría. Es lo que se empaqueta.
+\item \code{-{}-apply}: actúa a ciegas.
+\item \code{-{}-auto}: actúa \textbf{y verifica}. Tras aislar, mide si la acción
+funcionó ---la CPU cruda del ofensor cayó $\geq$40\% (el efecto real de una cuota,
+que la fuerza \emph{normalizada} del detector no refleja)---; si lo confirma, mantiene
+el aislamiento; si no, lo \textbf{revierte} sola con un enfriamiento anti-oscilación.
+\end{itemize}
+Validado en el dispositivo en sus dos caminos: una mitigación efectiva se mantiene
+(\textsc{verificado}) y una acción sin efecto confirmado se deshace (\textsc{revert}).
+La seguridad no es no actuar, sino medir el efecto y revertir lo que no funciona.
+
+\subsection{Salvaguardas}
+Guiadas por una revisión adversarial: \emph{allowlist} de todo el stack y de
+procesos críticos; suelo de cuota (recortar la ráfaga, no congelar); \emph{rate-limit};
+liberación por TTL y al salir (fail-open, más el \code{-{}-runtime} que no persiste
+en reboot); auditoría append-only; y ---crítico--- el actuador usa \code{fork+execvp}
+(no \emph{shell}) con validación del nombre de unidad, cerrando una inyección de
+comandos como root que la revisión detectó.
+
+\section{Planificador consciente de la latencia y \emph{fairness}}
+Medido: bajo contención de un modelo de fondo, el $p_{99}$ del cliente crítico se
+disparaba $9{,}4\times$. La causa no era una inferencia larga sino el \emph{batching}
+y la prioridad plana del planificador de HailoRT. Se propaga una prioridad
+por-modelo y por-sesión (\code{set\_scheduler\_priority}) y un tope de trabajos en
+vuelo para clientes de baja prioridad. Efectos medidos: contención de fondo
+$9{,}4\times\to3{,}75\times$; y con dos clientes del mismo modelo, el crítico gana
+$+40\%$ de throughput. Con el núcleo de despacho aislado (\code{isolcpus}), la
+latencia de dispositivo se mantiene plana ($\sim$470\,\textmu s) incluso saturando la
+CPU (frente a $\sim$5000\,\textmu s sin aislar).
+
+% ======================================================================
+\chapter{Metodología: medir antes de optimizar}
+\section{El arnés de estrés}
+Cada cambio se valida con \code{scripts/stress-matrix.sh}: arranca un demonio
+privado reproducible (afinidad al núcleo de despacho), mide el $p_{99}$ de un cliente
+crítico bajo una matriz de cargas (modelo de fondo, clientes extra, saturación de
+CPU, mixto), con un \emph{trap} que siempre restaura el stack de producción.
+
+\section{Tres optimizaciones refutadas}
+La disciplina eliminó tres levers intuitivos:
+\begin{description}[leftmargin=1.4em,itemsep=2pt]
+\item[PCIe $\times$4] El Hailo anuncia capacidad $\times$4, pero la Pi~5 enruta
+físicamente 1 sola \emph{lane}; ya operamos en el óptimo ($\times$1 Gen3), y con
+tensores diminutos el ancho de banda no es el cuello.
+\item[Overclock] El techo de throughput lo impone el NPU ($\sim$2400\,inf/s), no la
+CPU (al 82\% con margen en saturación); la latencia es \emph{overhead} fijo del NPU,
+que el reloj no reduce.
+\item[Batching] El coste por-fotograma ($\sim$190\,\textmu s) no se amortiza con
+\code{batch\_size}$>1$ (modelo diminuto: manda el DMA de activaciones); el throughput
+queda clavado.
+\end{description}
+
+\section{El corolario: el cómputo es gratis}
+La ``escalera de MACs'' midió modelos de $\times$1 a $\times$229 en cómputo: la
+latencia del Hailo pasó de 205 a 260\,\textmu s ($\times1{,}27$) mientras los MACs se
+multiplicaban por 229. Es decir, los $\sim$440\,\textmu s de una inferencia son
+\emph{coste fijo} (DMA, \emph{doorbell}, activación de contexto), no cómputo: cabe un
+modelo 58$\times$ mayor a la misma latencia. Lo que sobra es cómputo, no velocidad.
+
+% ======================================================================
+\chapter{Resultados y línea base}
+\begin{table}[h]\centering
+\caption{Línea base oficial \code{v2.0.0}, medida en el dispositivo.}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Métrica} & \textbf{Valor} \\
+\midrule
+Descartes de fotograma IPC & $0$ (hasta $28{,}9\times$ inflación de $p_{99}$) \\
+Clasificador aislado, $p_{50}/p_{99}$ & $450 / 561$\,\textmu s (device $441$) \\
+Clasificador en producción, $p_{50}/p_{99}$ & $451 / 3851$\,\textmu s, 0 fallos \\
+RSS del demonio (5 modelos) & $16{,}6$\,MB, plano (soak 24\,h, 100 churns) \\
+Ocupación del NPU @ 10\,Hz & $0{,}5\%$ \\
+Techo de throughput & $\sim$2400\,inf/s (limitado por el NPU) \\
+Separabilidad del autoencoder (real) & $\times47{,}8$ \\
+Térmica & $\sim$54--70\,\textdegree C, sin \emph{throttling} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent Puntos clave: los descartes de fotograma se mantienen en \textbf{cero} en
+todo escenario de estrés; el RSS es \textbf{plano} (sin fugas) en 24\,h y 100 ciclos
+de sesión; el clasificador $p_{50}$ es estable ($\sim$450\,\textmu s) y su cola en
+producción refleja la contención puntual del NPU compartido, no un fallo.
+
+% ======================================================================
+\chapter{Operación y despliegue}
+\section{Instalación con el paquete \code{.deb}}
+El paquete nativo (\code{p5hrt\_2.0.0\_arm64.deb}, generado por
+\code{packaging/deb/build-deb.sh}) reemplaza al \code{install.sh} funcional. Instala
+los 11 binarios en \code{/usr/bin}, los modelos firmados en
+\code{/var/lib/p5hrt/models}, las 6 unidades \emph{systemd}; y sus \emph{scripts} de
+mantenedor crean el usuario del sistema, habilitan y arrancan los servicios
+(\code{postinst}), los paran (\code{prerm}) y limpian en \emph{purge}
+(\code{postrm}). Los manifiestos son \code{conffiles} (ajustables sin que se pisen).
+\begin{lstlisting}
+sudo dpkg -i p5hrt_2.0.0_arm64.deb
+systemctl is-active p5hrtd homepulse p5hrt-web \
+    p5hrt-cron p5hrt-anomaly p5hrt-warden
+\end{lstlisting}
+
+\section{Los seis servicios}
+\begin{longtable}{@{}p{3.2cm}p{4.2cm}p{6cm}@{}}
+\toprule
+\textbf{Servicio} & \textbf{Rol} & \textbf{Notas} \\
+\midrule\endhead
+\code{p5hrtd} & Dueño único del Hailo & \code{--affinity 3} (despacho al núcleo aislado) \\
+\code{homepulse} & Clasificador & modelo real + auto-rollback; prioridad NPU 24 \\
+\code{p5hrt-web} & Panel web (SSE) & \code{http://<IP>:8080} \\
+\code{p5hrt-cron} & Detección de periodicidades & FFT larga en el NPU; prioridad 8 \\
+\code{p5hrt-anomaly} & Detección de novedad & autoencoder; prioridad 8 \\
+\code{p5hrt-warden} & Motor closed-loop & \emph{advisor} por defecto (dry-run) \\
+\bottomrule
+\end{longtable}
+
+\section{Aislamiento de núcleo (opcional)}
+Para latencia más determinista bajo contención de CPU:
+\code{sudo scripts/isolate-core.sh \&\& sudo reboot}. El script edita
+\code{cmdline.txt} (\code{isolcpus/nohz\_full/rcu\_nocbs}) con copia de seguridad,
+idempotencia y validación; requiere reinicio y es una decisión explícita del
+operador (una \code{cmdline.txt} rota impide arrancar).
+
+\section{El panel web}
+Muestra throughput, ocupación del NPU, temperatura, RSS, salud del sistema,
+latencia por solicitud, el estado de HomePulse, y ---surfaceadas de sus ficheros---
+las periodicidades detectadas, el estado del warden, el score de anomalía y los
+\emph{rollbacks} de modelo, con un banner de alerta que agrega los estados críticos.
+
+\section{Activar el warden autónomo (con cuidado)}
+Por defecto es \emph{advisor}. Para cerrar el lazo de verdad, editar
+\code{p5hrt-warden.service} y cambiar \code{-{}-dry-run} por \code{-{}-auto}. El
+warden actuará y verificará cada acción, revirtiendo la que no reduzca la carga del
+ofensor.
+
+% ======================================================================
+\chapter{Historia, decisiones y lecciones}
+\section{Decisiones de diseño}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+\item \textbf{Un solo dueño del Hailo}, por la limitación de la \code{VDevice};
+todo lo demás es cliente.
+\item \textbf{Memoria compartida, no HTTP}, en el camino de inferencia: sin copias,
+sin serialización.
+\item \textbf{Sin contenedores en producción}: servicios \emph{systemd} nativos.
+\item \textbf{Nada de optimizar sin benchmark}; nada de \emph{overclock} antes de una
+línea base estable.
+\item \textbf{Warden en dry-run por defecto}: la actuación autónoma es opt-in.
+\end{itemize}
+
+\section{Lecciones transferibles}
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+\item En aceleradores no apropiativos, el $p_{99}$ multi-inquilino lo gobierna el
+\emph{planificador} (batching, cambio de contexto), no la duración de la inferencia;
+la prioridad por-sesión y el aislamiento de núcleo son los levers.
+\item \textbf{Medir primero paga}: mató tres optimizaciones antes de invertir en
+ellas, y varias veces la hipótesis intuitiva era falsa (p.\,ej.\ el cuello no era una
+inferencia larga sino el \emph{batching}).
+\item Un motor autónomo puede ser seguro si \textbf{verifica y revierte}: el peligro
+no es actuar, sino actuar sin comprobar el efecto.
+\item Los \textbf{datos reales} valen más que un modelo mayor: el clasificador ya
+satura con un modelo pequeño; lo que faltaba era el dato del dispositivo.
+\end{enumerate}
+
+\section{Frontera abierta}
+El hardware está en su techo para esta carga; ``más rápido'' no es la frontera. Lo
+que queda: tareas que \emph{demanden} el cómputo libre (predicción, no sólo
+clasificación) y mayor autonomía verificada del lazo cerrado.
+
+% ======================================================================
+\appendix
+\chapter{Glosario}
+\begin{description}[leftmargin=1.2em,itemsep=2pt]
+\item[NPU] Acelerador de redes neuronales (Hailo-8L). Rápido para inferencia,
+inútil para lo demás.
+\item[HEF] \emph{Hailo Executable Format}: el modelo compilado para el chip.
+\item[DFC] \emph{Dataflow Compiler}: compila ONNX$\to$HEF (aquí, en Docker x86
+emulado con qemu).
+\item[VDevice] La abstracción del dispositivo físico en HailoRT; no compartible
+entre procesos.
+\item[Inferencia] Una ejecución del modelo. Aquí $\sim$0{,}44\,ms extremo a extremo.
+\item[IPC] Comunicación entre procesos; aquí por memoria compartida.
+\item[Goertzel] Algoritmo eficiente para la potencia de la DFT en una sola
+frecuencia.
+\item[cgroup] Mecanismo de Linux para limitar recursos de un proceso/servicio.
+\item[$p_{99}$] Percentil 99 de la latencia: mide la cola de las lentas.
+\item[soak] Prueba de larga duración (aquí 24\,h) para cazar fugas e inestabilidad.
+\end{description}
+
+\chapter{Referencia rápida de comandos}
+\begin{lstlisting}
+# Estado de los servicios
+systemctl is-active p5hrtd homepulse p5hrt-web \
+    p5hrt-cron p5hrt-anomaly p5hrt-warden
+
+# Metricas del daemon
+p5hrtctl --socket /run/p5hrt/p5hrtd.sock metrics
+
+# Ficheros de estado del lazo cerrado
+cat /var/lib/p5hrt/cron-detect.txt      # periodicidades
+cat /var/lib/p5hrt/anomaly.txt          # score de anomalia
+cat /var/lib/p5hrt/warden-state.txt     # aislamientos activos
+cat /var/lib/p5hrt/model-switch.txt     # rollbacks de modelo
+
+# Panel web
+xdg-open http://<IP-de-la-Pi>:8080
+
+# Benchmark de estres (reproducible)
+DUR=12 REPS=3 bash scripts/stress-matrix.sh
+
+# Capturar datos reales para reentrenar
+sudo homepulse --record datos.p5ds --label reposo --duration 90
+\end{lstlisting}
+
+\vfill
+\noindent\footnotesize\color{soft}\rule{\linewidth}{0.3pt}\\[3pt]
+P5HRT \code{v2.0.0} --- Raspberry Pi 5 + Hailo-8L --- HailoRT 4.23 --- sin overclock
+--- sin contenedores en producción. Documentos acompañantes:
+\code{p5hrt-paper.pdf} (resumen técnico) y \code{p5hrt-manual.pdf} (introducción
+didáctica).
+\end{document}
