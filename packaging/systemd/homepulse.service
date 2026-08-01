@@ -11,7 +11,7 @@ Group=p5hrt
 # Comparte /var/lib/p5hrt con el daemon: ahí escribe su registro de eventos.
 StateDirectory=p5hrt
 
-ExecStart=/usr/bin/homepulse --socket /run/p5hrt/p5hrtd.sock --model telemetry-dual \
+ExecStart=/usr/bin/homepulse --socket /run/p5hrt/p5hrtd.sock --model telemetry-real \
     --log-path /var/lib/p5hrt/homepulse.eventlog
 Restart=on-failure
 RestartSec=2

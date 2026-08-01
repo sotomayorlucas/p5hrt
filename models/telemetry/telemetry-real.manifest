@@ -1,0 +1,21 @@
+# Clasificador de telemetria entrenado con DATOS REALES del dispositivo (8 modos,
+# 5489 ventanas capturadas con homepulse --record). Arquitectura time-only (la rama
+# espectral del dual no hace falta: los modos reales son separables por nivel).
+# Drop-in de telemetry-dual: misma forma 64x16 -> 8. Latency-critico (prioridad alta).
+id = telemetry-real
+hef = telemetry_real.hef
+architecture = HAILO8L
+version = 1.0.0
+input_shape = 64x16x1
+input_format = UINT8 NHWC
+input_bytes = 1024
+output_bytes = 8
+qp_scale = 0.003921
+qp_zp = 0
+max_queue_depth = 8
+batch_size = 1
+default_priority = 5
+recommended_deadline_ms = 200
+scheduler_priority = 24
+scheduler_threshold = 1
+checksum = 485177620044835660
