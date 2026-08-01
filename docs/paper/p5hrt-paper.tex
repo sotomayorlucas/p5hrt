@@ -1,0 +1,224 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=1.9cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{accent}{HTML}{B85C00}
+\definecolor{codebg}{HTML}{F4F2EE}
+\titleformat{\section}{\normalfont\large\bfseries\color{accent}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},
+  breaklines=true,frame=none,xleftmargin=0.5em,aboveskip=0.6em,belowskip=0.4em}
+\setlength{\columnsep}{0.8cm}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\title{\vspace{-1.2cm}\textbf{P5HRT: exprimir un NPU ocioso}\\[2pt]
+\large Un runtime de inferencia en bucle cerrado para Raspberry Pi~5 + Hailo-8L}
+\author{Proyecto P5HRT \\ \small Raspberry Pi 5 (BCM2712) $\cdot$ Hailo-8L $\cdot$ HailoRT 4.23 $\cdot$ sin overclock}
+\date{v2.0.0 --- medido en el dispositivo}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Un acelerador de inferencia Hailo-8L conectado a una Raspberry Pi~5,
+ejecutando un clasificador de telemetría a 10\,Hz, pasa el \textbf{99{,}5\,\% del
+tiempo ocioso}. P5HRT es un runtime en C++ que convierte ese ocio en capacidad:
+sobre \emph{un único} acelerador coexisten cinco modelos y seis servicios que
+clasifican telemetría, detectan periodicidades de fondo mediante una FFT
+implementada como convolución en el propio NPU, detectan novedad con un
+autoencoder entrenado con datos reales del dispositivo, cierran un lazo de
+aislamiento autónomo verificado, y protegen la latencia del camino crítico. Todo
+el desarrollo siguió una disciplina \emph{medir-primero}: cada optimización se
+valida con un benchmark en el hardware antes de adoptarse. Reportamos la línea
+base oficial (p50~$\approx$450\,\textmu s, cero descartes de fotograma, RSS plano)
+y varios hallazgos contraintuitivos que esa disciplina hizo aflorar ---entre ellos
+que el cómputo del NPU es esencialmente gratis (un modelo $229\times$ mayor cuesta
+$1{,}27\times$ la latencia) mientras que el reloj, el ancho de banda PCIe y el
+batching no son el cuello de botella.
+\end{abstract}
+
+\section{Introducción}
+El Hailo-8L es un acelerador de redes neuronales de bajo consumo. En el workload
+nominal de P5HRT ---clasificar una ventana de 64 muestras $\times$ 16 rasgos de
+telemetría cada 100\,ms--- el dispositivo dedica $\sim$440\,\textmu s por
+inferencia y descansa el resto del periodo: una ocupación del $0{,}5\,\%$. La tesis
+del proyecto es que ese silicio pagado y apagado puede hacer mucho más sin robarle
+latencia a la tarea principal.
+
+La contribución no es un modelo, sino una \emph{arquitectura de sistema} y una
+\emph{metodología}. Mostramos cómo un único proceso dueño del acelerador puede
+multiplexar varias cargas heterogéneas de forma segura, cómo reutilizar el motor
+de convolución del NPU para procesamiento de señal (no sólo clasificación), y cómo
+un motor de respuesta puede actuar de forma autónoma sin dejar de ser seguro. Y
+documentamos que la disciplina de medir antes de optimizar eliminó tres
+optimizaciones-por-corazonada antes de gastar esfuerzo en ellas.
+
+\section{Arquitectura del runtime}
+El principio rector es \textbf{un único dueño del Hailo}. La \code{VDevice} de
+HailoRT no se comparte entre procesos (intentarlo devuelve
+\code{HAILO\_OUT\_OF\_PHYSICAL\_DEVICES}); por tanto un solo demonio (\code{p5hrtd})
+posee el dispositivo y expone la inferencia a los clientes por \textbf{memoria
+compartida}: el cliente escribe su tensor en una arena mapeada, encola el slot en
+un anillo, y recoge la finalización sin copias ni serialización. El plano de
+control (apertura de sesión, métricas) va por un socket UNIX; el plano de datos,
+por los anillos y \code{eventfd}.
+
+Cada modelo se declara en un \emph{manifiesto} firmado (FNV-1a de 64 bits del HEF,
+verificado al cargar). Un planificador de prioridad con envejecimiento decide qué
+solicitud pendiente lanzar; sobre él, se propaga la prioridad al planificador
+interno de HailoRT (\S\ref{sec:sched}). Nada asigna memoria tras el arranque: las
+arenas, los anillos y el estado se dimensionan en \code{create()}. Seis servicios
+\code{systemd} ---demonio, clasificador, panel web, detector de periodicidades,
+detector de novedad y motor de aislamiento--- comparten el acelerador.
+
+\section{Capacidades}
+\subsection{FFT como convolución en el NPU}
+Una DFT es una proyección lineal sobre bases seno/coseno; es decir,
+\emph{exactamente} una convolución. Horneamos una base DFT en los pesos de una
+\code{Conv2d} y la compilamos a HEF, de modo que el motor de convolución del Hailo
+calcula el espectro de las señales de telemetría en una sola pasada. Verificamos
+la equivalencia contra \code{numpy.fft.rfft} (error $<10^{-5}$) y la corrimos en el
+NPU real. Un hallazgo de hardware: el compilador de Hailo no mapea un núcleo de
+convolución de 512 muestras de alto; la receta clásica de DSP ---diezmar y luego
+FFT corta--- lo resuelve: \code{AvgPool}$(8{,}1)$ reduce la ventana a 64 muestras y
+una DFT-conv de 64 taps saca la banda baja, con la misma resolución
+($0{,}0195$\,Hz/bin) porque la ventana temporal no cambia. Con esto la Pi
+``escucha'' su propio \code{cron}/GC: detecta periodicidades a $0{,}033$ y
+$0{,}083$\,Hz en el NPU, sin leer \code{/proc}.
+
+\subsection{Injerto espectral y clasificador}
+Un clasificador convolucional que termina en \emph{global-average-pool} sólo ve la
+media de cada rasgo; es ciego a la periodicidad. Injertamos una rama espectral (la
+conv-DFT congelada seguida de \code{Conv}$+$\code{ReLU} aprendidas que aproximan
+energía invariante a fase, evitando la raíz cuadrada que el compilador no soporta)
+y la concatenamos con la rama temporal en un único HEF. Sobre datos sintéticos con
+un par de estados degenerado en nivel, la precisión pasó de $92{,}7\,\%$ a
+$100\,\%$. Sin embargo, al entrenar con \emph{datos reales} del dispositivo (8
+modos, 5489 ventanas capturadas con \code{homepulse --record}) descubrimos que los
+modos reales son separables por nivel: un clasificador temporal simple alcanza
+$100\,\%$ y la rama espectral no aporta. La ganancia de calidad fue el
+\emph{dato}, no el tamaño del modelo.
+
+\subsection{Detección de novedad con autoencoder}
+El clasificador asigna estados conocidos; un autoencoder detecta lo desconocido.
+Uno convolucional con cuello de botella en canales (mismo tamaño espacial en todo,
+sólo \code{Conv}$+$\code{ReLU}) aprende la variedad de la telemetría normal; el
+error de reconstrucción (MSE, calculado en el host) mide la novedad. Entrenado con
+los 8 modos reales, ignora la carga de CPU/red legítima ---la aprendió como
+normal--- y marca lo genuinamente novel: una inyección fuera de distribución se
+detecta a \textbf{$52\sigma$} sobre una línea base auto-calibrada, atribuyendo el
+rasgo culpable. El cliente calcula el MSE en espacio cuantizado y auto-calibra el
+umbral en un \emph{warm-up}, robusto al desajuste entre entreno y despliegue.
+
+\subsection{Auto-rollback en caliente}
+El clasificador se protege de fallos con un monitor de salud por-fotograma. El
+disparador primario es el fallo/\emph{stall} real (una finalización con error o un
+\emph{timeout}); la deriva de latencia es secundaria y está apagada por defecto
+---dos modelos en el mismo NPU comparten la contención, así que una latencia alta
+no es degradación del modelo---. Ante un fallo sostenido, el proceso destruye su
+cliente (cierre RAII; el demonio retira la sesión) y reabre con el modelo de
+refugio \emph{sin reiniciar}: mismo PID, clasificación continua, con histéresis,
+\emph{flap-guard} y auditoría.
+
+\subsection{Motor de aislamiento en bucle cerrado}
+Un servicio privilegiado (\code{p5hrt-warden}) cierra el lazo del detector de
+periodicidades: lee las detecciones, atribuye la periodicidad a un proceso mediante
+un muestreador de CPU por-PID y la potencia de Goertzel a la frecuencia detectada,
+y ---sólo en el modo explícito \code{-{}-auto}--- aísla al culpable con una cuota
+de CPU de \emph{cgroup} v2 (reversible). La seguridad no viene de no actuar, sino
+de \textbf{verificar}: tras aislar, el warden mide si la acción funcionó (la CPU
+del ofensor cayó $\geq$40\,\%, el efecto real de una cuota, que la fuerza
+normalizada del detector no refleja); si no lo confirma en $N$ ciclos, la
+\emph{revierte} sola con un enfriamiento anti-oscilación. Validado en el
+dispositivo: una mitigación efectiva se mantiene (\textsc{verificado}) y una acción
+sin efecto confirmado se deshace (\textsc{revert}). Por defecto opera en modo
+\emph{advisor} (dry-run): sólo registra la acción que tomaría.
+
+\subsection{Planificador consciente de la latencia}\label{sec:sched}
+Bajo contención de varios modelos, el $p_{99}$ del cliente crítico se disparaba
+$9{,}4\times$. La causa medida no era una inferencia larga (todos los modelos
+tardan $\sim$190\,\textmu s en el HW) sino el \emph{batching} y la prioridad plana
+del planificador de HailoRT. Propagamos una prioridad por-modelo y por-sesión, y
+un tope de trabajos en vuelo para clientes de baja prioridad. Efecto: la
+contención de un modelo de fondo pasó de $9{,}4\times$ a $3{,}75\times$; y bajo dos
+clientes del mismo modelo, el crítico ganó $+40\,\%$ de throughput. Con el núcleo
+de despacho aislado del planificador del SO (\code{isolcpus}), la latencia de
+dispositivo se mantiene plana ($\sim$470\,\textmu s) incluso saturando la CPU,
+frente a $\sim$5000\,\textmu s sin aislar.
+
+\section{Metodología: medir antes de optimizar}
+Cada cambio se valida con un arnés de estrés que corre un demonio privado
+reproducible y mide el $p_{99}$ del cliente crítico bajo una matriz de cargas. Esta
+disciplina refutó tres optimizaciones intuitivas:
+
+\begin{itemize}\setlength\itemsep{0.1em}
+\item \textbf{PCIe $\times$4:} el Hailo anuncia capacidad $\times$4, pero la Pi~5
+enruta físicamente 1 sola \emph{lane}; ya operamos en el óptimo ($\times$1 Gen3), y
+con tensores diminutos el ancho de banda no es el cuello.
+\item \textbf{Overclock:} el techo de throughput lo impone el NPU
+($\sim$2400\,inf/s), no la CPU (al 82\,\% con margen en saturación); y la latencia
+es \emph{overhead} fijo del NPU, que el reloj no reduce.
+\item \textbf{Batching:} el coste por-fotograma ($\sim$190\,\textmu s) no se
+amortiza con \code{batch\_size}$>1$; el throughput queda clavado.
+\end{itemize}
+
+\noindent El corolario, ya probado por la ``escalera de MACs'': el cómputo es
+gratis (un modelo $229\times$ mayor cuesta $1{,}27\times$ la latencia), pero el
+throughput y la latencia están en el suelo del hardware. Lo que sobra es
+\emph{cómputo}, no velocidad.
+
+\section{Resultados}
+\begin{table}[t]\centering\footnotesize
+\caption{Línea base oficial (v2.0.0), medida en el dispositivo.}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Métrica} & \textbf{Valor} \\
+\midrule
+Descartes de fotograma IPC & $0$ (hasta $28{,}9\times$ inflación) \\
+Clasificador aislado, $p_{50}/p_{99}$ & $450 / 561$\,\textmu s \\
+Clasificador en producción, $p_{50}/p_{99}$ & $451 / 3851$\,\textmu s \\
+RSS del demonio (5 modelos) & $16{,}6$\,MB, plano \\
+Ocupación del NPU @ 10\,Hz & $0{,}5\,\%$ \\
+Techo de throughput & $\sim$2400\,inf/s (NPU) \\
+Separabilidad del autoencoder (real) & $\times47{,}8$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los descartes de fotograma se mantienen en \textbf{cero} en todos los escenarios de
+estrés, incluso a $28{,}9\times$ de inflación del $p_{99}$: el planificador
+multiplexado nunca cae. El RSS es plano en un \emph{soak} de 24\,h y en 100 ciclos
+de apertura/cierre de sesión (sin fugas). El paquete \code{.deb} instala en una
+imagen limpia, crea el usuario del sistema, habilita los seis servicios y verifica
+los cinco manifiestos firmados.
+
+\section{Lecciones}
+Tres lecciones trascienden el proyecto. \emph{Primera}, en aceleradores no
+apropiativos el $p_{99}$ multi-inquilino lo gobierna el planificador (batching,
+context-switch), no la duración de la inferencia; la prioridad por-sesión y el
+aislamiento de núcleo son los levers. \emph{Segunda}, medir primero paga: mató tres
+optimizaciones antes de invertir en ellas y reencuadró qué era caro. \emph{Tercera},
+un motor autónomo puede ser seguro si \emph{verifica y revierte}: el peligro no es
+actuar, sino actuar sin comprobar el efecto.
+
+\section{Conclusión y trabajo futuro}
+Sobre un NPU $99{,}5\,\%$ ocioso construimos un runtime que clasifica, se protege,
+escucha su propio pulso, detecta lo que nunca vio y aísla ofensores de forma
+verificada, con la latencia del camino crítico blindada y todo observable en un
+panel. El hardware está en su techo para esta carga; la frontera abierta no es
+\emph{más rápido} sino tareas que demanden el cómputo libre (predicción, no sólo
+clasificación) y mayor autonomía verificada del lazo cerrado.
+
+\vspace{0.4em}\noindent\footnotesize\textit{Artefactos: código etiquetado
+\code{v2.0.0}; paquete \code{p5hrt\_2.0.0\_arm64.deb}; línea base en
+\code{docs/beta2-baseline.md}.}
+
+\end{document}

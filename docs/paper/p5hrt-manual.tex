@@ -1,0 +1,157 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{accent}{HTML}{B85C00}
+\definecolor{ink}{HTML}{222222}
+\definecolor{soft}{HTML}{6B6B6B}
+\definecolor{boxbg}{HTML}{FBF4EA}
+\color{ink}
+\titleformat{\section}{\normalfont\Large\bfseries\color{accent}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{}{0em}{}
+\titlespacing{\section}{0pt}{1.3em}{0.5em}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newtcolorbox{idea}{colback=boxbg,colframe=accent,boxrule=0.4pt,arc=2pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,before skip=8pt,after skip=8pt}
+
+\title{\vspace{-1.3cm}\textbf{\color{accent}P5HRT}\\[4pt]
+\Large Manual didáctico\\[2pt]
+\normalsize\color{soft} Cómo un chip que estaba apagado esperando aprendió a hacer seis cosas a la vez}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle\vspace{-2.2cm}\thispagestyle{empty}\vspace{1cm}
+
+\section{¿Qué es esto, en una frase?}
+P5HRT es un programa que corre en una Raspberry Pi con un pequeño chip acelerador
+de inteligencia artificial (un ``NPU'', el Hailo-8L), y que \textbf{aprovecha ese
+chip cuando no está haciendo nada} para vigilar la salud del propio ordenador:
+qué está haciendo, si algo raro ocurre, y ---si hace falta--- reaccionar.
+
+\begin{idea}
+\textbf{La analogía.} Imagina un chef carísimo al que sólo le pides una tostada
+cada diez segundos. El 99{,}5\,\% del tiempo está de brazos cruzados. P5HRT le
+encarga, en esos huecos, que también huela si algo se quema, que oiga si el horno
+hace un ruido rítmico raro, y que avise ---o actúe--- si detecta un problema.
+Todo sin que la tostada tarde ni un segundo más.
+\end{idea}
+
+\section{El problema que resuelve}
+El chip Hailo procesa una ``foto'' de 16 medidas del sistema (uso de CPU, memoria,
+red, disco, temperatura\ldots) diez veces por segundo, y decide en qué estado está
+la máquina (reposo, compilando, descargando\ldots). Pero clasificar esa foto le
+lleva menos de medio milisegundo, y luego espera casi 100\,ms hasta la siguiente.
+\textbf{Está encendido y ocioso.} La pregunta de todo el proyecto fue: \emph{¿qué
+más puede hacer con ese tiempo muerto, sin retrasar su trabajo principal?}
+
+\section{Las piezas (los seis ``trabajadores'')}
+El sistema es un equipo de seis programas que se reparten un solo chip:
+
+\begin{description}[leftmargin=1.2em,itemsep=3pt]
+\item[\code{p5hrtd} --- el portero.] Es el único que puede hablar con el chip
+(el hardware no deja que dos programas lo usen a la vez). Los demás le piden
+inferencias por una ``ventanilla'' de memoria compartida, sin copias. Reparte los
+turnos con prioridades.
+\item[\code{homepulse} --- el clasificador.] Le pasa al chip la foto de telemetría
+diez veces por segundo y anota el estado. Si su modelo empieza a fallar, cambia a
+uno de respaldo \textbf{en caliente}, sin reiniciarse.
+\item[\code{p5hrt-cron} --- el que escucha el pulso.] Usa el chip para hacer un
+análisis de frecuencias (una FFT) y detecta \emph{ritmos} de fondo: una tarea que
+se ejecuta cada 30 segundos, un recolector de basura cada 12\ldots como oír el
+tic-tac de un reloj escondido.
+\item[\code{p5hrt-anomaly} --- el detector de lo raro.] Aprendió cómo se ve la
+máquina ``normal''; cuando algo no se parece a nada visto, salta la alarma y
+señala qué medida es la culpable.
+\item[\code{p5hrt-warden} --- el guardián.] Junta las piezas: si hay un ritmo
+sospechoso, averigua qué proceso lo causa y ---en su modo activo--- lo limita.
+Pero siempre \textbf{comprueba} si su acción sirvió; si no, la deshace sola.
+\item[\code{p5hrt-web} --- el tablero.] Una página web que muestra todo lo anterior
+de un vistazo, con alertas.
+\end{description}
+
+\section{Los ``trucos mágicos'', explicados simple}
+
+\subsection{Usar el chip de IA como analizador de sonido}
+Un chip de redes neuronales sólo sabe hacer una operación muy bien: la
+\emph{convolución} (deslizar un patrón sobre una señal). Resulta que una
+transformada de Fourier ---la matemática que descompone una señal en sus
+frecuencias, lo que hace un ecualizador de música--- \textbf{es} una convolución
+con un patrón concreto (senos y cosenos). Así que ``engañamos'' al chip: le damos
+como patrón esos senos y cosenos, y calcula frecuencias en vez de clasificar. Con
+eso la Pi detecta ritmos de fondo que no vería de otra forma, gratis, en el chip
+ocioso.
+
+\subsection{Detectar lo desconocido sin saber qué buscar}
+El clasificador sólo reconoce estados que le enseñaste. Pero, ¿y un ataque nuevo,
+un fallo nunca visto? Para eso está el \emph{autoencoder}: una red que aprende a
+\textbf{copiar} la telemetría normal. Cuando le llega algo normal, lo copia bien;
+cuando le llega algo raro, lo copia mal ---y ese ``error de copia'' es la alarma---.
+Lo entrenamos con datos \emph{reales} capturados de la propia máquina, así que no
+se asusta de la actividad legítima y sólo salta ante lo genuinamente novedoso.
+
+\subsection{Cambiar el motor en marcha}
+Si el clasificador empieza a fallar, no reinicia (eso dejaría a la máquina ciega
+unos segundos). Cierra su conexión, abre otra con un modelo de respaldo, y sigue
+clasificando ---\textbf{el mismo programa, sin cortar}---, dejando registro de por
+qué cambió.
+
+\subsection{Actuar, pero comprobando}
+El guardián puede \emph{limitar} un proceso que se porta mal (recortarle CPU). Lo
+peligroso de un sistema que actúa solo es equivocarse. La solución no es no actuar,
+sino \textbf{verificar}: después de limitar al sospechoso, mira si de verdad bajó
+su consumo. Si sí, mantiene la medida; si no (se equivocó de culpable), la
+\textbf{deshace sola}. Por defecto ni siquiera actúa: sólo escribe ``esto es lo que
+haría'', para que un humano decida.
+
+\begin{idea}
+\textbf{La idea de fondo de todo el proyecto: medir antes de optimizar.} Varias
+veces la intuición decía ``subamos el reloj'' o ``ampliemos el chip'', y la
+medición demostró que no servía de nada ---el cuello de botella estaba en otro
+sitio---. Medir primero ahorró días de trabajo en callejones sin salida.
+\end{idea}
+
+\section{Cómo usarlo}
+En una Raspberry Pi~5 con el Hailo-8L y su driver instalados:
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+\item \textbf{Instalar:} \code{sudo dpkg -i p5hrt\_2.0.0\_arm64.deb}. Crea el
+usuario del sistema, copia los modelos y arranca los seis servicios. Sobrevive a
+reinicios.
+\item \textbf{Ver el tablero:} abre \code{http://<IP-de-la-Pi>:8080} en un
+navegador de la misma red.
+\item \textbf{Comprobar que todo corre:}\\
+\code{systemctl is-active p5hrtd homepulse p5hrt-web p5hrt-cron p5hrt-anomaly p5hrt-warden}
+\item \textbf{(Opcional) aislar un núcleo} para latencia más estable:
+\code{sudo scripts/isolate-core.sh \&\& sudo reboot}.
+\item \textbf{(Opcional) activar el guardián autónomo}, con cuidado: editar
+\code{p5hrt-warden.service} y cambiar \code{-{}-dry-run} por \code{-{}-auto}.
+\end{enumerate}
+
+\section{Mini-glosario}
+\begin{description}[leftmargin=1.2em,itemsep=2pt]
+\item[NPU] El chip acelerador de IA (aquí, el Hailo-8L). Muy rápido para redes
+neuronales, inútil para lo demás.
+\item[Inferencia] Una ejecución del modelo sobre una entrada. Aquí, $\sim$0{,}44\,ms.
+\item[Telemetría] Las 16 medidas del sistema que se clasifican (CPU, red\ldots).
+\item[FFT] Descomponer una señal en sus frecuencias (sus ``ritmos'').
+\item[Autoencoder] Red que aprende a copiar lo normal; su error delata lo raro.
+\item[cgroup] Mecanismo de Linux para limitar los recursos de un proceso.
+\item[Latencia $p_{99}$] El tiempo que tardan el 99\,\% de las peticiones o menos;
+mide la ``cola'' de las lentas, lo que de verdad se siente.
+\end{description}
+
+\vfill
+\noindent\footnotesize\color{soft}\rule{\linewidth}{0.3pt}\\[3pt]
+Para el detalle técnico y las mediciones, ver el \emph{paper} acompañante
+(\code{p5hrt-paper.pdf}). Código y línea base: etiqueta \code{v2.0.0}.
+
+\end{document}

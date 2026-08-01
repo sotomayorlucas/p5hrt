@@ -31,3 +31,7 @@ __pycache__/
 *.onnx.data
 hailort*.log
 packaging/deb/*.deb
+docs/paper/*.pdf
+docs/paper/*.aux
+docs/paper/*.log
+docs/paper/*.out
