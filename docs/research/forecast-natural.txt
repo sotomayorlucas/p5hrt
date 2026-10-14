@@ -1,0 +1,50 @@
+1 tramos continuos: desconocido=17219
+features con variación: cpu_busy, cpu_user, cpu_system, cpu_iowait, load1, mem_used, disk_read, disk_write, net_rx, net_tx, proc_count, fork_rate, ctxt_rate, procs_running, tcp_conn, thermal
+híbrido usa la CNN en: cpu_user, ctxt_rate, procs_running
+
+== horizonte 1 s  (train 10171 / test 5083) ==
+predictor                   MAE  MAE cambios  skill vs ingenuo
+persistencia             0.0169       0.1260            -3.4 %
+mejor ingenuo/feature    0.0163       0.1178            +0.0 %
+ridge (lambda=1000)      0.0204       0.0889           -24.7 %
+CNN                      0.0194       0.0946           -18.9 %
+híbrido                  0.0159       0.1019            +2.5 %
+por tipo de evento (tasa real 9.57 Hz; MAE, skill CNN/ridge vs ingenuo):
+  anticipar apt          n=   50  ingenuo=0.0108  ridge= -81.6 %  CNN= -48.7 %  híbrido= -10.4 %
+  anticipar cron         n=  178  ingenuo=0.0184  ridge= -33.9 %  CNN= -28.6 %  híbrido=  -0.0 %
+  dentro apt             n= 1362  ingenuo=0.0165  ridge= -30.0 %  CNN= -22.6 %  híbrido=  +3.0 %
+  reposo                 n= 3493  ingenuo=0.0163  ridge= -21.5 %  CNN= -16.6 %  híbrido=  +2.5 %
+por feature (MAE CNN / mejor ingenuo):
+  cpu_busy=1.15  cpu_user=1.06  cpu_system=1.09  cpu_iowait=1.27  load1=2.52  mem_used=2.35  disk_read=3.19  disk_write=1.62  net_rx=4.44  net_tx=4.64  proc_count=3.39  fork_rate=1.29  ctxt_rate=1.04  procs_running=0.86  tcp_conn=1378.45  thermal=1.14
+híbrido usa la CNN en: ctxt_rate, procs_running
+
+== horizonte 3 s  (train 10151 / test 5043) ==
+predictor                   MAE  MAE cambios  skill vs ingenuo
+persistencia             0.0211       0.1567            -7.8 %
+mejor ingenuo/feature    0.0196       0.1261            +0.0 %
+ridge (lambda=1000)      0.0258       0.1135           -31.6 %
+CNN                      0.0263       0.1177           -34.0 %
+híbrido                  0.0198       0.1275            -1.1 %
+por tipo de evento (tasa real 9.57 Hz; MAE, skill CNN/ridge vs ingenuo):
+  anticipar apt          n=  135  ingenuo=0.0235  ridge= -28.3 %  CNN= -23.9 %  híbrido=  -3.8 %
+  anticipar cron         n=  501  ingenuo=0.0210  ridge= -32.7 %  CNN= -34.4 %  híbrido=  -2.6 %
+  dentro apt             n= 1170  ingenuo=0.0191  ridge= -48.4 %  CNN= -55.9 %  híbrido=  -1.0 %
+  reposo                 n= 3237  ingenuo=0.0194  ridge= -25.6 %  CNN= -26.6 %  híbrido=  -0.7 %
+por feature (MAE CNN / mejor ingenuo):
+  cpu_busy=1.43  cpu_user=1.31  cpu_system=1.08  cpu_iowait=1.23  load1=1.39  mem_used=1.78  disk_read=5.02  disk_write=1.46  net_rx=4.35  net_tx=18.87  proc_count=3.43  fork_rate=1.00  ctxt_rate=1.00  procs_running=1.06  tcp_conn=960.39  thermal=1.19
+híbrido usa la CNN en: load1, procs_running
+
+== horizonte 5 s  (train 10131 / test 5003) ==
+predictor                   MAE  MAE cambios  skill vs ingenuo
+persistencia             0.0228       0.1561            -6.2 %
+mejor ingenuo/feature    0.0215       0.1338            +0.0 %
+ridge (lambda=1000)      0.0307       0.1224           -43.0 %
+CNN                      0.0312       0.1201           -45.2 %
+híbrido                  0.0214       0.1306            +0.3 %
+por tipo de evento (tasa real 9.57 Hz; MAE, skill CNN/ridge vs ingenuo):
+  anticipar apt          n=  215  ingenuo=0.0240  ridge= -43.0 %  CNN= -39.6 %  híbrido=  -0.3 %
+  anticipar cron         n=  821  ingenuo=0.0240  ridge= -37.6 %  CNN= -40.5 %  híbrido=  -0.4 %
+  dentro apt             n= 1010  ingenuo=0.0223  ridge= -56.1 %  CNN= -54.4 %  híbrido=  +0.3 %
+  reposo                 n= 2957  ingenuo=0.0203  ridge= -39.9 %  CNN= -43.8 %  híbrido=  +0.5 %
+por feature (MAE CNN / mejor ingenuo):
+  cpu_busy=1.60  cpu_user=1.62  cpu_system=1.04  cpu_iowait=1.08  load1=1.03  mem_used=3.07  disk_read=5.22  disk_write=1.27  net_rx=6.50  net_tx=35.81  proc_count=10.13  fork_rate=1.30  ctxt_rate=1.37  procs_running=0.98  tcp_conn=678.89  thermal=1.41

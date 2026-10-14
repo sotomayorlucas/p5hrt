@@ -32,13 +32,25 @@ def segments(path):
     X, y, _ = dataset_io.read_dataset(path)
     scale = np.asarray(config.FEATURE_SCALE, dtype=np.float32)
     X = np.clip(X * scale, 0.0, 1.0)
-    segs, start = [], 0
+    def shift(i):
+        """Muestras que avanzó la ventana i respecto a la i-1 (1 = contigua); los
+        huecos chicos (el grabador perdió alguna ventana bajo carga) se toleran."""
+        if y[i] != y[i - 1]:
+            return None
+        for s in range(1, 9):
+            if np.allclose(X[i, :W - s], X[i - 1, s:]):
+                return s
+        return None
+
+    segs, series = [], [X[0]]
     for i in range(1, len(X) + 1):
-        contiguous = i < len(X) and y[i] == y[i - 1] and np.allclose(X[i, :-1], X[i - 1, 1:])
-        if not contiguous:
-            run = X[start:i]
-            segs.append((int(y[start]), np.concatenate([run[0], run[1:, -1]], axis=0)))
-            start = i
+        s = shift(i) if i < len(X) else None
+        if s is None:
+            segs.append((int(y[i - 1]), np.concatenate(series, axis=0)))
+            if i < len(X):
+                series = [X[i]]
+        else:
+            series.append(X[i, W - s:])
     return segs
 
 
@@ -201,6 +213,16 @@ def main():
         with torch.no_grad():
             pred_cnn = cnn(torch.from_numpy(Xv)).numpy()
 
+        # Híbrido: por feature, el modelo sólo donde le ganó al ingenuo en la
+        # porción de SELECCIÓN (no en test): evita que meta ruido en las casi
+        # constantes (tcp_conn, net_*) donde el ingenuo ya acierta.
+        with torch.no_grad():
+            sel_cnn = cnn(torch.from_numpy(Xs)).numpy()
+        sel_naive = np.stack([last_k(Xs, k_best[f])[:, f] for f in range(F)], axis=1)
+        use = np.abs(sel_cnn - Ys).mean(axis=0) < np.abs(sel_naive - Ys).mean(axis=0)
+        pred_hyb = np.where(use[None, :], pred_cnn, naive)
+        print("híbrido usa la CNN en:", ", ".join(config.FEATURE_NAMES[f] for f in range(F) if use[f]) or "ninguna")
+
         jump = np.abs(Yv - persist)
         big = jump >= np.quantile(jump[:, active], 0.9)
 
@@ -212,7 +234,8 @@ def main():
         print(f"{'predictor':<22}{'MAE':>9}{'MAE cambios':>13}{'skill vs ingenuo':>18}")
         base, base_big = mae(naive), mae(naive, big)
         for name, p in [("persistencia", persist), ("mejor ingenuo/feature", naive),
-                        (f"ridge (lambda={lam:g})", pred_ridge), ("CNN", pred_cnn)]:
+                        (f"ridge (lambda={lam:g})", pred_ridge), ("CNN", pred_cnn),
+                        ("híbrido", pred_hyb)]:
             print(f"{name:<22}{mae(p):>9.4f}{mae(p, big):>13.4f}"
                   f"{100 * (1 - mae(p) / base):>+16.1f} %")
         if args.episodes and len(segs) == 1:
@@ -224,7 +247,8 @@ def main():
                 e = lambda p: np.abs(p - Yv)[m][:, active].mean()
                 print(f"  {c:<22} n={m.sum():>5}  ingenuo={e(naive):.4f}  "
                       f"ridge={100 * (1 - e(pred_ridge) / e(naive)):+6.1f} %  "
-                      f"CNN={100 * (1 - e(pred_cnn) / e(naive)):+6.1f} %")
+                      f"CNN={100 * (1 - e(pred_cnn) / e(naive)):+6.1f} %  "
+                      f"híbrido={100 * (1 - e(pred_hyb) / e(naive)):+6.1f} %")
         print("por feature (MAE CNN / mejor ingenuo):")
         print("  " + "  ".join(
             f"{config.FEATURE_NAMES[f]}={np.abs(pred_cnn - Yv)[:, f].mean() / max(np.abs(naive - Yv)[:, f].mean(), 1e-9):.2f}"
